@@ -241,6 +241,7 @@
       mode, variant, levelId: level.id, recipe: level.recipe, profile: me(),
       onDone: (result) => results(level, mode, variant, result),
       onQuit: home,
+      onBack: () => pickMode(level),
       onRestart: () => play(level, mode, variant),
     });
   }

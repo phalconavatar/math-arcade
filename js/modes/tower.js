@@ -27,7 +27,8 @@
       const picks = Object.entries(KINDS).map(([id, k]) =>
         h('button', { class: 'key pick', onclick: () => { if (g.live) choose(id); } }, h('i', { style: `background:${k.color}` }), k.name, h('small', null, String(k.cost))));
       const row = h('div', { class: 'answers' });
-      g.el.append(h('div', { class: 'pad' }, h('div', { class: 'pad-top' }, purse, picks), row));
+      // The problem sits with its answers, away from the map; the shared banner just moves down here.
+      g.el.append(h('div', { class: 'pad' }, h('div', { class: 'pad-top' }, purse, picks), g.ui.banner.parentNode, row));
       g.resize();
 
       function choose(id) { kind = id; Object.keys(KINDS).forEach((k, i) => picks[i].setAttribute('aria-pressed', String(k === id))); }

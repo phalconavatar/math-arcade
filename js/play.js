@@ -57,8 +57,8 @@
 
   /** One run of one mode. Modes receive this as `g` ("game"). */
   class Game {
-    constructor({ mode, variant, levelId, recipe, profile, onDone, onQuit, onRestart }) {
-      Object.assign(this, { mode, variant, levelId, profile, onDone, onQuit, onRestart });
+    constructor({ mode, variant, levelId, recipe, profile, onDone, onQuit, onBack, onRestart }) {
+      Object.assign(this, { mode, variant, levelId, profile, onDone, onQuit, onBack, onRestart });
       this.time = 0;
       this.timers = [];
       this.sparks = [];
@@ -76,6 +76,7 @@
     build() {
       this.ui = {
         pause: h('button', { class: 'round-btn', 'aria-label': 'Pause', onclick: () => this.pause(true) }, art(MG.art.ui('pause'))),
+        back: h('button', { class: 'round-btn back', 'aria-label': 'Back to games', onclick: () => { this.destroy(); this.onBack(); } }, art(MG.art.ui('back'))),
         bar: h('i'),
         score: h('b', { class: 'score' }, '0'),
         streak: h('span', { class: 'streak' }),
@@ -84,8 +85,11 @@
       this.stage = h('div', { class: 'stage' });
       this.fx = h('canvas', { class: 'fx' });
       this.el = h('main', { class: `play ${this.mode.dark ? 'dark' : 'light'} mode-${this.mode.id}`, style: `--accent:${this.mode.accent}` },
-        h('header', { class: 'hud' }, this.ui.pause, h('div', { class: 'bar' }, this.ui.bar), this.ui.streak, this.ui.score),
-        h('div', { class: 'banner-wrap' }, this.ui.banner), // fixed height, so the stage never jumps
+        h('header', { class: 'play-top' },
+          h('div', { class: 'corner' }, this.ui.pause, this.ui.back),
+          h('div', { class: 'head' },
+            h('div', { class: 'hud' }, h('div', { class: 'bar' }, this.ui.bar), this.ui.streak, this.ui.score),
+            h('div', { class: 'banner-wrap' }, this.ui.banner))), // fixed height, so the stage never jumps
         h('div', { class: 'stage-wrap' }, this.stage, this.fx));
       document.getElementById('app').replaceChildren(this.el);
 
