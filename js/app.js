@@ -327,7 +327,8 @@
   /** Keeps little kids out; it is not real security. A PIN replaces the math question once set. */
   function gate(then, forgot) {
     const pin = !forgot && store.data.settings.pin;
-    const a = forgot ? engine.int(Math.random, 13, 29) : engine.int(Math.random, 12, 19), b = forgot ? engine.int(Math.random, 13, 19) : engine.int(Math.random, 6, 9);
+    // A times fact is quick for a grown-up; the way around a forgotten PIN is a step harder.
+    const a = forgot ? engine.int(Math.random, 12, 19) : engine.int(Math.random, 3, 9), b = engine.int(Math.random, 6, 9);
     const want = pin || String(a * b);
     const input = h('input', { type: pin ? 'password' : 'text', inputmode: 'numeric', maxlength: 5, autocomplete: 'off', 'aria-label': pin ? 'PIN' : 'Answer' });
     const note = h('p', { class: 'note' });
