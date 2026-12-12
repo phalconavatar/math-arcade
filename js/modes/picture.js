@@ -39,13 +39,21 @@
       const order = MG.engine.shuffle(Math.random, [...covers.children]);
       const mats = Array.from({ length: places }, (_, p) => h('div', { class: 'place' }, h('small', null, places > 3 ? MG.engine.fmt(10 ** p) : NAMES[p]), h('div', { class: 'pieces' })));
       const tray = Array.from({ length: places }, (_, p) => source(p));
+      const found = h('p', null, 'Each right answer uncovers a piece');
+      const todo = h('p', { class: 'step', 'aria-live': 'polite' });
       const sofar = h('span', { class: 'sofar', 'aria-live': 'polite' }, '0');
       const check = h('button', { class: 'btn big go', onclick: submit }, art(MG.art.ui('check')), 'Check');
       const clear = h('button', { class: 'btn plain', onclick: () => { if (!busy && g.live) { count.fill(0); paint(); } } }, 'Clear');
       g.stage.append(h('div', { class: 'reveal-game' },
-        h('div', { class: 'hidden-pic' }, art(pic.html, ''), covers),
-        h('div', { class: 'build' },
+        h('section', { class: 'prize-side' },
+          h('h2', null, 'Mystery picture'),
+          h('div', { class: 'hidden-pic' }, art(pic.html, ''), covers),
+          found),
+        h('section', { class: 'build' },
+          todo,
+          h('h2', null, 'Your answer'),
           h('div', { class: 'mat' + (places > 3 ? ' many' : '') }, mats.slice().reverse()),
+          h('h2', null, places === 1 ? 'Tap the block to add one' : 'Tap a block to add it'),
           h('div', { class: 'tray' }, tray.slice().reverse()),
           h('div', { class: 'row' }, clear, sofar, check))));
 
@@ -54,6 +62,10 @@
         mats.forEach((m, p) => m.lastChild.replaceChildren(...Array.from({ length: count[p] }, () =>
           h('button', { class: 'piece', 'aria-label': `Take away ${MG.engine.fmt(10 ** p)}`, onclick: () => { if (!busy && g.live) { count[p]--; paint(); } }, html: block(p) }))));
         sofar.textContent = MG.engine.fmt(value());
+        if (busy) return;
+        const empty = !value() && problem.answer !== 0;
+        g.stage.querySelector('.tray').classList.toggle('hint', empty && round.answered === 0); // the first time, the blocks wiggle
+        todo.textContent = empty ? (problem.missing ? 'Build the missing number with blocks' : `Build the answer to ${problem.text} with blocks`) : 'Keep going, or press Check when it’s right';
       }
       function add(p) {
         if (busy || !g.live) return;
@@ -93,8 +105,8 @@
         if (!problem) return end();
         count = Array(places).fill(0);
         g.ask(problem);
-        paint();
         busy = false;
+        paint();
       }
       function submit() {
         if (busy || !g.live) return;
@@ -102,11 +114,17 @@
         if (value() === problem.answer) {
           g.right(problem);
           g.banner(problem.full);
+          todo.textContent = 'Right! You uncovered a piece.';
           const tile = order.pop();
-          if (tile) { tile.classList.add('open'); g.sparkleAt(tile); }
+          if (tile) {
+            found.textContent = `${cols * rows - order.length} of ${cols * rows} pieces uncovered`;
+            tile.classList.add('open');
+            g.sparkleAt(tile);
+          }
           g.after(1, ask);
         } else {
           g.wrong(problem);
+          todo.textContent = `Not quite. Here is ${MG.engine.fmt(problem.answer)} in blocks.`;
           let n = problem.answer; // show the answer in blocks
           if (places === 1) count[0] = n;
           else count = count.map(() => { const d = n % 10; n = Math.floor(n / 10); return d; });
@@ -115,6 +133,7 @@
         }
       }
       function end() {
+        todo.textContent = '';
         order.forEach((t) => t.classList.add('open'));
         g.banner(`It's ${pic.name}!`);
         g.sparkleAt(covers);

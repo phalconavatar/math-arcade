@@ -6,6 +6,11 @@
   const MIN_SECONDS = 120;   // quick kids keep getting problems until here
   const MAX_SECONDS = 300;   // and slow rounds stop here
 
+  // What it takes to open the next level (also 2 stars). Par is 5 s for a basic fact, more for bigger numbers.
+  const PASS_RIGHT = 0.7;  // share of answers that must be right
+  const PASS_PACE = 3;     // a typical answer may take up to this many times par
+  const PASS_ANSWERS = 8;  // fewest answers that count as a real try
+
   class Round {
     /** opts: { recipe, mode: {style, travel}, profile, clock: () => seconds of unpaused play, rng } */
     constructor(opts) {
@@ -92,14 +97,14 @@
     }
     get multiplier() { return this.streak >= 10 ? 4 : this.streak >= 6 ? 3 : this.streak >= 3 ? 2 : 1; }
 
-    /** 1 star for finishing, 2 for 80% at a comfortable speed (opens the next level), 3 for 95% and quick. */
+    /** 1 star for finishing, 2 for passing (opens the next level), 3 for 95% and quick. */
     result() {
       const accuracy = this.answered ? this.right / this.answered : 0;
       const sorted = this.paces.slice().sort((a, b) => a - b);
       const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
       const noClock = this.recipe.timer === 'off' || !sorted.length;
-      const enough = this.answered >= Math.min(8, this.total);
-      const passed = enough && accuracy >= 0.8 && (noClock || median <= 1);
+      const enough = this.answered >= Math.min(PASS_ANSWERS, this.total);
+      const passed = enough && accuracy >= PASS_RIGHT && (noClock || median <= PASS_PACE - 1);
       const stars = !this.answered ? 0 : passed && accuracy >= 0.95 && (noClock || median <= 0) ? 3 : passed ? 2 : 1;
       return {
         stars, passed, accuracy, score: this.score, right: this.right, wrong: this.wrong, bestStreak: this.bestStreak,

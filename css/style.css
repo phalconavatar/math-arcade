@@ -199,13 +199,20 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 .tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Picture Reveal */
-.reveal-game { margin: auto; padding: 8px 14px 14px; display: grid; gap: 14px; width: min(1000px, 100%); grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; }
-.hidden-pic { position: relative; border-radius: 18px; overflow: hidden; }
+.step { text-align: center; font-weight: 800; font-size: clamp(1rem, 3.6vw, 1.25rem); min-height: 1.5em; }
+.prize-side { display: grid; gap: 10px; text-align: center; }
+.prize-side h2 { font-size: 1.1rem; }
+.prize-side p { font-weight: 700; color: var(--soft); }
+.build h2 { font-size: .95rem; color: var(--soft); text-align: center; }
+.tray.hint .src { animation: wiggle 1.6s infinite; }
+@keyframes wiggle { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-6px) rotate(-3deg); } 85% { transform: translateY(-3px) rotate(3deg); } }
+.reveal-game { margin: auto; padding: 8px 18px 18px; display: grid; gap: 22px 44px; width: min(1080px, 100%); grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; }
+.hidden-pic { position: relative; border-radius: 18px; overflow: hidden; border: 8px solid #fff; box-shadow: 0 6px 0 rgb(29 43 83 / .18); }
 .picture-art { width: 100%; }
 .covers { position: absolute; inset: 0; display: grid; }
 .covers i { background: var(--ink); border: 1px solid #33447c; transition: opacity .5s, transform .5s; }
 .covers i.open { opacity: 0; transform: scale(.6); }
-.build { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.build { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: rgb(255 255 255 / .6); border-radius: 26px; padding: 16px; }
 .mat { display: flex; gap: 8px; }
 .place { flex: 1; min-width: 0; min-height: 190px; border: 3px dashed #9aa7cd; border-radius: 18px; background: #fff; display: flex; flex-direction: column; }
 .place.over { background: #fff3c4; }
@@ -267,6 +274,7 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 .answers .key.no { animation: shake .4s; opacity: .45; }
 
 /* Boss Battle */
+.mode-boss .stage { overflow-x: hidden; }
 .arena { margin: auto; padding: 4px 14px; width: min(820px, 100%); display: grid; gap: 14px; }
 .ring { position: relative; display: flex; justify-content: space-around; align-items: flex-end; }
 .fighter { display: grid; justify-items: center; gap: 6px; width: 40%; }
@@ -283,11 +291,17 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 .move b { overflow-wrap: anywhere; }
 .move span { display: flex; }
 .move svg { width: 28px; height: 28px; }
+.move small { font-weight: 700; color: var(--soft); }
+.moves.picking .move { border-color: var(--sun); animation: beckon 1.8s infinite; }
+.moves.picking .move + .move { animation-delay: .25s; }
+@keyframes beckon { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-7px); } }
+.pad { transition: opacity .2s; }
+.pad.waiting { opacity: .35; }
 .move.on { border-color: var(--accent); }
 .move.off { opacity: .35; }
 .hero.lunge { animation: lunge .5s; }
 .boss.lunge { animation: lunge-back .5s; }
-.fighter.ouch, .moves.lunge { animation: shake .45s; }
+.fighter.ouch, .moves.lunge, .step.nudge { animation: shake .45s; }
 .boss.enter { animation: enter .6s; }
 .boss.down { opacity: 0; transform: translateY(40px) rotate(12deg); transition: .9s .3s; }
 @keyframes lunge { 40% { transform: translateX(22%); } }
@@ -323,7 +337,11 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
   .key.pick { font-size: .85rem; padding: 0 8px; gap: 5px; }
   .coins { min-width: 0; padding: 0 10px; }
   .reveal-game { grid-template-columns: minmax(0, 1fr); }
-  .hidden-pic { width: min(58%, 30vh * 1.33); margin: 0 auto; }
+  .hidden-pic { width: min(50%, 22vh * 1.33); margin: 0 auto; }
+  .prize-side { gap: 5px; }
+  .build .step { min-height: 2.5em; line-height: 1.25; }
+  .reveal-game { gap: 12px; padding: 4px 12px 12px; }
+  .build { padding: 10px; gap: 7px; }
   .place { min-height: 130px; }
   .memory { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
   .robo { width: 60px; }
@@ -341,6 +359,7 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .covers i, .pcard { transition: none; }
+  .tray.hint .src, .moves.picking .move, .step { animation: none !important; }
   .tile.no, .pcard.no, .typed.no, .answers .key.no, .fighter, .moves { animation: none !important; }
   .demo-hand, .demo-pop, .demo-up, .demo-cube, .demo-win, .demo-leap, .demo-fall, .demo-zoom, .demo-shake { animation-duration: 6s; }
 }

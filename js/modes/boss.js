@@ -16,9 +16,22 @@
       const hero = h('div', { class: 'fighter hero' }, art(MG.art.avatar(g.profile.avatar)), h('div', { class: 'life', role: 'img' }));
       const boss = h('div', { class: 'fighter boss' }, h('span', { class: 'art' }), h('b'), h('div', { class: 'hp' }, h('i')));
       const moves = h('div', { class: 'moves' });
+      const step = h('p', { class: 'step', 'aria-live': 'polite' });
       const hitNote = h('div', { class: 'hit-note', 'aria-hidden': 'true' });
-      g.stage.append(h('div', { class: 'arena' }, h('div', { class: 'ring' }, hero, hitNote, boss), moves));
+      g.stage.append(h('div', { class: 'arena' }, h('div', { class: 'ring' }, hero, hitNote, boss), step, moves));
       const pad = MG.play.numberPad(g, 'Attack', attack);
+      // Until an attack is picked the pad is dimmed, and touching it points back at the two attacks.
+      pad.el.addEventListener('click', (e) => {
+        if (chosen || busy || !g.live) return;
+        e.stopPropagation();
+        pickFirst();
+      }, true);
+      function pickFirst() { act(step, 'nudge'); act(moves, 'lunge'); }
+      function picking(on) {
+        pad.el.classList.toggle('waiting', on);
+        moves.classList.toggle('picking', on);
+        step.textContent = on ? 'Pick one of these first!' : 'Now type the answer and press Attack';
+      }
 
       function paint() {
         hero.lastChild.setAttribute('aria-label', `${hearts} of ${HEARTS} hearts`);
@@ -44,9 +57,10 @@
         offers = [p, other].filter(Boolean).sort((a, b) => weight(a) - weight(b)).map((q, i) => ({ p: q, power: i + 1 }));
         chosen = null;
         focus = 0;
-        g.banner('Pick an attack', 'say');
+        g.banner('Pick your attack', 'say');
+        picking(true);
         moves.replaceChildren(...offers.map((o, i) => h('button', { class: 'move', onclick: () => choose(i) },
-          h('b', null, o.p.text), h('span', { role: 'img', 'aria-label': `Power ${o.power}`, html: MG.art.bolt().repeat(o.power) }))));
+          h('b', null, o.p.text), h('span', { 'aria-hidden': 'true', html: MG.art.bolt().repeat(o.power) }), h('small', null, `Hits for ${o.power}`))));
         busy = false;
       }
       function choose(i) {
@@ -55,10 +69,11 @@
         offers.forEach((o) => { if (o !== chosen) round.putBack(o.p); });
         chosen.p.shownAt = g.time;
         [...moves.children].forEach((b, k) => { b.classList.add(k === i ? 'on' : 'off'); b.disabled = true; });
+        picking(false);
         g.ask(chosen.p);
       }
       function act(el, cls) {
-        el.classList.remove('enter', 'lunge', 'ouch');
+        el.classList.remove('enter', 'lunge', 'ouch', 'nudge');
         void el.offsetWidth; // restarts the animation
         el.classList.add(cls);
       }
@@ -66,8 +81,9 @@
 
       function attack(n) {
         if (busy) return;
-        if (!chosen) { act(moves, 'lunge'); return; } // typed before picking
+        if (!chosen) return;
         busy = true;
+        step.textContent = '';
         const { p, power } = chosen;
         if (n === p.answer) {
           hp -= power;
@@ -95,6 +111,7 @@
       }
       function end() {
         busy = true;
+        step.textContent = '';
         moves.replaceChildren();
         g.banner(beaten ? `${beaten} ${beaten === 1 ? 'boss' : 'bosses'} beaten!` : hearts > 0 ? 'The boss ran away!' : 'Good fight! Try again?', 'say');
         g.finish(1.8);
@@ -108,6 +125,7 @@
             const d = { ArrowLeft: 0, ArrowRight: 1 }[e.key];
             if (d !== undefined) { focus = Math.min(d, offers.length - 1); moves.children[focus].focus(); return true; }
             if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) choose(focus); return true; }
+            if (/^\d$/.test(e.key)) { pickFirst(); return true; }
             return false;
           }
           return pad.key(e);

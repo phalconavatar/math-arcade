@@ -33,6 +33,6 @@ icon and a demo in `js/art.js`.
 ## Numbers worth tuning
 
 - Mastery: one right answer in a Type-it or Build-it mode, or 3 quick ones in a row in a choice mode (`recordFact` in `js/store.js`).
-- Next level opens at 80% right with a typical answer within twice the target time (`result` in `js/round.js`).
+- Next level opens at 70% right with a typical answer within three times the target time (`PASS_` values in `js/round.js`).
 - Critter strength in Tower Defense: `hp` in `js/modes/tower.js`.
 - Target times: 5 seconds for a basic fact, more for bigger numbers (`par` in `js/engine.js`).

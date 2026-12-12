@@ -288,12 +288,14 @@
     const go = () => { if (!typed) return; const n = Number(typed); clear(); submit(n); };
     const key = (label, aria, fn, cls = '') =>
       h('button', { class: 'key ' + cls, 'aria-label': aria, tabindex: -1, onclick: () => { if (g.live) fn(); } }, label);
-    g.el.append(h('div', { class: 'pad' },
+    const el = h('div', { class: 'pad' },
       h('div', { class: 'pad-top' }, key(art(MG.art.ui('erase')), 'Erase', erase), box, key(goLabel, goLabel, go, 'fire')),
-      h('div', { class: 'keys' }, '1234567890'.split('').map((d) => key(d, d, () => digit(d))))));
+      h('div', { class: 'keys' }, '1234567890'.split('').map((d) => key(d, d, () => digit(d)))));
+    g.el.append(el);
     g.resize();
     return {
       clear,
+      el,
       shake() {
         box.classList.remove('no');
         void box.offsetWidth; // restarts the animation
