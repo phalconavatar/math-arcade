@@ -22,7 +22,10 @@
     create(g) {
       const { round } = g;
       const { int, pick, fmt } = MG.engine;
-      let problem, goal, stacks, block = null, next = null, busy = true, served = 0, clearing = null, hold = 0;
+      let problem, goal, stacks, block = null, next = null, busy = true, served = 0, clearing = null, hold = 0, loners = 0;
+      const tell = MG.play.stepLine(g);
+      const sign = () => (goal.times ? '×' : '+');
+      const sum = (stack) => stack.map(fmt).join(` ${sign()} `);
 
       const value = (stack) => stack.reduce((n, b) => (goal.times ? n * b : n + b), goal.times ? 1 : 0);
       const after = (stack, b) => (goal.times ? value(stack) * b : value(stack) + b);
@@ -43,7 +46,9 @@
         served = 0;
         next = null;
         clearing = null;
-        g.banner(`? ${goal.times ? '×' : '+'} ? = ${fmt(goal.target)}`);
+        loners = 0;
+        g.banner(`? ${sign()} ? = ${fmt(goal.target)}`);
+        tell(goal.times ? `Stack blocks that multiply to ${fmt(goal.target)}` : `Stack blocks that add up to ${fmt(goal.target)}`);
         busy = false;
         spawn();
       }
@@ -91,18 +96,23 @@
           const same = stack.length === 2 && stack.slice().sort().join() === goal.parts.slice().sort().join();
           const used = same ? problem : stack.length === 2 ? MG.engine.make(goal.times ? 'mul' : 'add', stack[0], stack[1]) : null;
           if (used) { used.shownAt = problem.shownAt; g.right(used); } else g.right(problem, { math: false });
-          g.banner(`${stack.map(fmt).join(goal.times ? ' × ' : ' + ')} = ${fmt(goal.target)}`);
+          g.banner(`${sum(stack)} = ${fmt(goal.target)}`);
+          tell(`You stacked ${fmt(goal.target)}!`);
           const [x, y] = cell(col, stack.length / 2);
           g.sparkle(x, y, 26);
-          g.after(1.1, ask);
+          g.after(1.4, ask);
         } else if (total > goal.target) {
           busy = true;
           clearing = { col, t: 0, ok: false };
           g.wrong(problem);
-          g.banner(`${goal.parts.map(fmt).join(goal.times ? ' × ' : ' + ')} = ${fmt(goal.target)}`, 'reveal');
+          g.banner(`${sum(goal.parts)} = ${fmt(goal.target)}`, 'reveal');
+          tell(`Too much! ${sum(stack)} is more than ${fmt(goal.target)}`);
           g.after(2.2, ask);
         } else {
           MG.ui.sfx('tap');
+          // Still lining blocks up side by side? Say how they combine.
+          loners = stack.length > 1 ? -99 : loners + 1;
+          if (loners === 2) tell(`Drop a block on top of another to ${goal.times ? 'multiply' : 'add'} them`);
           spawn();
         }
       }
@@ -117,6 +127,13 @@
         c.fillStyle = 'rgba(29,43,83,.22)'; MG.play.roundRect(c, x - w / 2, y - hh / 2 + 4, w, hh, 12); c.fill();
         c.fillStyle = color; MG.play.roundRect(c, x - w / 2, y - hh / 2, w, hh, 12); c.fill();
         MG.play.label(c, fmt(n), x, y, hh * 0.6, '#fff', w * 0.86);
+      }
+      /** The + or × that joins a block to the one under it. */
+      function join(c, col, row) {
+        const [x, y] = cell(col, row), r = Math.min(tall() * 0.2, 16);
+        c.fillStyle = '#fff'; c.strokeStyle = '#1d2b53'; c.lineWidth = 2.5;
+        c.beginPath(); c.arc(x, y + tall() / 2, r, 0, 7); c.fill(); c.stroke();
+        MG.play.label(c, sign(), x, y + tall() / 2, r * 1.7, '#1d2b53');
       }
       function move(d) { if (block && !block.quick) block.col = (block.col + d + COLS) % COLS; }
       function drop() { if (block && !busy) block.quick = true; }
@@ -140,17 +157,31 @@
             const x = b.x + i * w, on = block && block.col === i;
             c.fillStyle = on ? 'rgba(255,197,49,.35)' : 'rgba(255,255,255,.75)';
             MG.play.roundRect(c, x + 4, 4, w - 8, b.floor, 14); c.fill();
-            const gone = clearing && clearing.col === i ? Math.min(1, clearing.t / 0.6) : 0;
+            const gone = clearing && clearing.col === i ? MG.engine.clamp((clearing.t - (clearing.ok ? 0.6 : 0.5)) / 0.6, 0, 1) : 0; // a beat to see the stack first
             c.globalAlpha = 1 - gone;
             stacks[i].forEach((n, row) => {
               const [cx, cy] = cell(i, row), slip = gone && !clearing.ok ? gone * 60 * (row % 2 ? 1 : -1) : 0;
               brick(c, cx + slip, cy + (slip ? gone * 30 : 0), n, COLORS[n % COLORS.length]);
             });
+            if (!gone) stacks[i].forEach((n, row) => { if (row) join(c, i, row); });
             c.globalAlpha = 1;
-            if (stacks[i].length > 1 && !gone) MG.play.label(c, fmt(value(stacks[i])), x + w / 2, b.floor + 22, 22, '#55618a', w * 0.9);
+            // Each column spells out its own sum. Over a stack, the new block joins in but the total is the kid's to work out.
+            const joining = on && !busy && stacks[i].length;
+            const text = joining ? `${sum(stacks[i].concat(block.n))} = ?`
+              : stacks[i].length > 1 ? `${sum(stacks[i])} = ${fmt(value(stacks[i]))}`
+              : stacks[i].length ? `${fmt(stacks[i][0])} ${sign()} ?` : '';
+            if (!text || gone) continue;
+            // Phone columns are too narrow for a sum, so there only the column in play shows one, across the whole board.
+            if (w >= 110) MG.play.label(c, text, x + w / 2, b.floor + 22, 22, joining ? '#1d2b53' : '#55618a', w * 0.94);
+            else if (joining) MG.play.label(c, text, g.W / 2, b.floor + 22, 23, '#1d2b53', g.W - 24);
           }
           if (block) {
-            const [x] = cell(block.col, 0);
+            const [x] = cell(block.col, 0), row = stacks[block.col].length, [, landing] = cell(block.col, row);
+            if (block.y + t < landing - t * 0.5) { // where it will land
+              c.strokeStyle = 'rgba(29,43,83,.45)'; c.lineWidth = 3; c.setLineDash([8, 7]);
+              MG.play.roundRect(c, x - wide() / 2, landing - t * 0.45, wide(), t * 0.9, 12); c.stroke(); c.setLineDash([]);
+              if (row) join(c, block.col, row);
+            }
             brick(c, x, block.y + t * 0.5, block.n, block.color);
             c.strokeStyle = '#1d2b53'; c.lineWidth = 3;
             MG.play.roundRect(c, x - wide() / 2, block.y + t * 0.05, wide(), t * 0.9, 12); c.stroke();

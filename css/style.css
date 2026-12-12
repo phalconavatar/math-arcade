@@ -200,6 +200,7 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 
 /* Picture Reveal */
 .step { text-align: center; font-weight: 800; font-size: clamp(1rem, 3.6vw, 1.25rem); min-height: 1.5em; }
+.one-line { white-space: nowrap; font-size: min(1.25rem, 165vw / var(--len, 30)); padding-bottom: 4px; }
 .prize-side { display: grid; gap: 10px; text-align: center; }
 .prize-side h2 { font-size: 1.1rem; }
 .prize-side p { font-weight: 700; color: var(--soft); }

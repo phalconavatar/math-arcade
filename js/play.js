@@ -311,6 +311,18 @@
     };
   }
 
+  /** A one-line "what to do now" under the question. Returns a function that sets it. */
+  function stepLine(g) {
+    const el = h('p', { class: 'step one-line', 'aria-live': 'polite' });
+    g.ui.banner.parentNode.after(el);
+    g.resize();
+    return (text) => {
+      if (el.textContent === text) return;
+      el.textContent = text;
+      el.style.setProperty('--len', Math.max(1, text.length)); // shrinks to fit phones
+    };
+  }
+
   MG.ui = { h, art, sfx, toggleSound };
-  MG.play = { Game, modes, label, roundRect, sprite, drawSprite, numberPad };
+  MG.play = { Game, modes, label, roundRect, sprite, drawSprite, numberPad, stepLine };
 })();
