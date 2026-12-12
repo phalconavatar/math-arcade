@@ -1,0 +1,187 @@
+/* Tower Defense: right answers earn coins; coins build towers that stop critters from reaching the cookies. */
+(function () {
+  'use strict';
+  const MG = window.MG;
+  const { h, art } = MG.ui;
+  const PATH = [[-0.05, 0.17], [0.88, 0.17], [0.88, 0.5], [0.12, 0.5], [0.12, 0.83], [0.93, 0.83]];
+  const SPOTS = [[0.26, 0.335], [0.5, 0.335], [0.73, 0.335], [0.27, 0.665], [0.5, 0.665], [0.74, 0.665]];
+  const COOKIES = 10, PAY = 10;
+  const KINDS = {
+    pop: { name: 'Popper', cost: 20, color: '#e8553a', reload: 0.75, power: [1, 2, 3.5] },
+    ice: { name: 'Freezer', cost: 30, color: '#2f9fd0', reload: 1, power: [0.4, 0.8, 1.2], slow: [1.6, 2.2, 3] },
+  };
+  const price = (kind, level) => [KINDS[kind].cost, KINDS[kind].cost + 10, KINDS[kind].cost + 30][level];
+  const CRITTERS = ['#8661c1', '#c23b7c', '#0f8a72', '#a8620a'];
+
+  MG.play.modes.push({
+    id: 'tower', name: 'Tower Defense', blurb: 'Earn coins, guard the cookies', accent: '#7bc950', best: '345', fast: true,
+    style: 'choice', travel: 2.5, canvas: true,
+    how: 'Right answers earn coins. Tap a circle to build a tower there, and tap a tower to make it stronger. Keep the critters away from your cookies!',
+    create(g) {
+      let problem = null, busy = true, buttons = [], coins = 20, kind = 'pop', cookies = COOKIES, focus = -1;
+      let towers = SPOTS.map(() => null), critters = [], shots = [], wave = 0, toCome = 0, wait = 6, nope = null;
+
+      const purse = h('b', { class: 'coins', 'aria-live': 'polite' });
+      const picks = Object.entries(KINDS).map(([id, k]) =>
+        h('button', { class: 'key pick', onclick: () => { if (g.live) choose(id); } }, h('i', { style: `background:${k.color}` }), k.name, h('small', null, String(k.cost))));
+      const row = h('div', { class: 'answers' });
+      g.el.append(h('div', { class: 'pad' }, h('div', { class: 'pad-top' }, purse, picks), row));
+      g.resize();
+
+      function choose(id) { kind = id; Object.keys(KINDS).forEach((k, i) => picks[i].setAttribute('aria-pressed', String(k === id))); }
+      function paintCoins() { purse.textContent = String(coins); }
+      choose('pop');
+      paintCoins();
+
+      // ---- Math: a steady stream of questions along the bottom ----
+      /** Bigger problems take longer, so everything else slows down to match. */
+      let ease = 1;
+      function ask() {
+        problem = g.round.next();
+        if (!problem) return end(`${cookies} ${cookies === 1 ? 'cookie' : 'cookies'} saved!`);
+        ease += ((problem.par + 3) / 8 - ease) * 0.5;
+        g.ask(problem);
+        buttons = g.round.choices(problem, Math.min(4, MG.engine.choiceCount(g.recipe))).map((n) =>
+          h('button', { class: 'key', onclick: (e) => answer(e.currentTarget, n) }, MG.engine.fmt(n)));
+        row.replaceChildren(...buttons);
+        busy = false;
+      }
+      function answer(button, n) {
+        if (busy || !g.live) return;
+        busy = true;
+        const ok = n === problem.answer;
+        buttons.find((b) => b.textContent === MG.engine.fmt(problem.answer)).classList.add('yes');
+        if (ok) { coins += PAY; paintCoins(); g.right(problem); } else { button.classList.add('no'); g.wrong(problem); }
+        g.after(ok ? 0.45 : 1.8, ask);
+      }
+      function end(message) {
+        busy = true;
+        g.banner(message, 'say');
+        g.finish(2);
+      }
+
+      // ---- The map ----
+      const px = ([x, y]) => [x * g.W, y * g.H];
+      const unit = () => Math.min(g.W / 9, g.H / 6.2);
+      const reach = (t) => unit() * (1.75 + t.level * 0.2);
+      function along(d) { // 0 to 1 along the path, measured in pixels so corners don't change speed
+        const pts = PATH.map(px), legs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+        let left = d * legs.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < legs.length; i++) {
+          if (left <= legs[i] || i === legs.length - 1) {
+            const k = Math.min(1, left / legs[i]);
+            return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k];
+          }
+          left -= legs[i];
+        }
+      }
+      function build(i) {
+        const t = towers[i], cost = t ? (t.level < 2 ? price(t.kind, t.level + 1) : Infinity) : price(kind, 0);
+        if (coins < cost) { nope = { i, t: 0.5 }; return; }
+        coins -= cost;
+        paintCoins();
+        if (t) t.level++; else towers[i] = { kind, level: 0, wait: 0 };
+        MG.ui.sfx('tap');
+        g.sparkle(...px(SPOTS[i]), 8);
+      }
+      const cross = () => ({ off: 48, relaxed: 30, fast: 21 }[g.recipe.timer]) * ease;
+      ask();
+
+      return {
+        update(dt) {
+          if (nope && (nope.t -= dt) <= 0) nope = null;
+          wait -= dt;
+          if (wait <= 0) {
+            if (!toCome) { if (!critters.length) { wave++; toCome = 3 + Math.min(7, wave); } }
+            if (toCome) {
+              const hp = 4 + (wave - 1) * 3.6 + (wave - 1) ** 2 * 0.8; // tuned so careful play keeps most cookies
+              critters.push({ d: 0, hp, full: hp, slow: 0, look: wave % CRITTERS.length, step: Math.random() * 6 });
+              toCome--;
+              wait = toCome ? 1.7 * ease : 5 * ease;
+            }
+          }
+          for (const q of critters) {
+            q.slow = Math.max(0, q.slow - dt);
+            q.d += (dt / cross()) * (q.slow ? 0.45 : 1);
+            if (q.d >= 1) { q.hp = 0; cookies--; MG.ui.sfx('wrong'); }
+          }
+          towers.forEach((t, i) => {
+            if (!t || (t.wait -= dt) > 0) return;
+            const [x, y] = px(SPOTS[i]), k = KINDS[t.kind];
+            const near = critters.filter((q) => { const [a, b] = along(q.d); return q.hp > 0 && Math.hypot(a - x, b - y) < reach(t); });
+            // Aim at the leader; freezers prefer one that isn't frozen yet.
+            const q = near.sort((a, b) => (t.kind === 'ice' ? (a.slow > 0) - (b.slow > 0) : 0) || b.d - a.d)[0];
+            if (!q) return;
+            t.wait = k.reload;
+            q.hp -= k.power[t.level];
+            if (k.slow) q.slow = k.slow[t.level];
+            const to = along(q.d);
+            shots.push({ from: [x, y - unit() * 0.3], to, t: 0, color: k.color });
+            if (q.hp <= 0) g.sparkle(...to, 8);
+          });
+          shots.forEach((s) => { s.t += dt * 6; });
+          shots = shots.filter((s) => s.t < 1);
+          critters = critters.filter((q) => q.hp > 0);
+          if (cookies <= 0) { cookies = 0; end('The cookies are all gone. Good try!'); }
+        },
+        draw(c) {
+          const u = unit();
+          c.fillStyle = '#bfe8a3'; c.fillRect(0, 0, g.W, g.H);
+          c.lineJoin = 'round'; c.lineCap = 'round';
+          for (const [color, wide] of [['#d9b97a', 0.86], ['#f0d9a4', 0.7]]) {
+            c.strokeStyle = color; c.lineWidth = u * wide; c.beginPath();
+            PATH.map(px).forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke();
+          }
+          SPOTS.forEach((s, i) => {
+            const [x, y] = px(s), t = towers[i], shake = nope && nope.i === i ? Math.sin(nope.t * 50) * 5 : 0;
+            if (i === focus) { c.strokeStyle = '#2468c9'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, u * 0.62, 0, 7); c.stroke(); }
+            if (!t) {
+              c.globalAlpha = coins >= price(kind, 0) ? 1 : 0.55;
+              c.fillStyle = '#fff'; c.beginPath(); c.arc(x + shake, y, u * 0.42, 0, 7); c.fill();
+              MG.play.label(c, '+', x + shake, y, u * 0.6, '#4f7a2c');
+              c.globalAlpha = 1;
+              return;
+            }
+            const k = KINDS[t.kind], w = u * (0.5 + t.level * 0.08);
+            c.fillStyle = 'rgba(29,43,83,.18)'; c.beginPath(); c.ellipse(x, y + u * 0.34, w * 0.9, u * 0.16, 0, 0, 7); c.fill();
+            c.fillStyle = '#eef1fa'; MG.play.roundRect(c, x - w / 2 + shake, y - u * 0.3, w, u * 0.68, u * 0.1); c.fill();
+            c.fillStyle = k.color; c.beginPath(); c.arc(x + shake, y - u * 0.3, w * 0.6, 0, 7); c.fill();
+            for (let n = 0; n <= t.level; n++) { c.fillStyle = '#ffc531'; c.beginPath(); c.arc(x + shake + (n - t.level / 2) * u * 0.17, y + u * 0.2, u * 0.065, 0, 7); c.fill(); }
+            if (t.level < 2 && coins >= price(t.kind, t.level + 1)) { // an upgrade is affordable
+              c.fillStyle = '#1d2b53'; MG.play.roundRect(c, x + w * 0.45, y - u * 0.75, u * 0.62, u * 0.36, u * 0.1); c.fill();
+              MG.play.label(c, `+${price(t.kind, t.level + 1)}`, x + w * 0.45 + u * 0.31, y - u * 0.57, u * 0.25, '#fff');
+            }
+          });
+          for (const q of critters) {
+            const [x, y] = along(q.d), r = u * 0.27, bob = Math.abs(Math.sin(g.time * 7 + q.step)) * 4;
+            c.fillStyle = q.slow ? '#7fd4ff' : CRITTERS[q.look];
+            c.beginPath(); c.arc(x, y - bob, r, Math.PI, 0); c.lineTo(x + r, y - bob + r * 0.8); c.lineTo(x - r, y - bob + r * 0.8); c.fill();
+            for (const s of [-1, 1]) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x + s * r * 0.38, y - bob - r * 0.1, r * 0.28, 0, 7); c.fill(); c.fillStyle = '#1d2b53'; c.beginPath(); c.arc(x + s * r * 0.38 + 1, y - bob - r * 0.05, r * 0.13, 0, 7); c.fill(); }
+            if (q.hp < q.full) { c.fillStyle = 'rgba(29,43,83,.35)'; c.fillRect(x - r, y - r * 1.75 - bob, r * 2, 5); c.fillStyle = '#17a589'; c.fillRect(x - r, y - r * 1.75 - bob, r * 2 * (q.hp / q.full), 5); }
+          }
+          for (const s of shots) { c.fillStyle = s.color; c.beginPath(); c.arc(s.from[0] + (s.to[0] - s.from[0]) * s.t, s.from[1] + (s.to[1] - s.from[1]) * s.t, u * 0.1, 0, 7); c.fill(); }
+          const [cx, cy] = px([0.93, 0.83]);
+          c.fillStyle = '#c98d4b'; c.beginPath(); c.arc(cx, cy, u * 0.5, 0, 7); c.fill();
+          c.fillStyle = '#6b4a2b'; for (const [a, b] of [[-0.25, -0.2], [0.22, -0.28], [0.3, 0.12], [-0.05, 0.32], [-0.32, 0.16]]) { c.beginPath(); c.arc(cx + a * u, cy + b * u, u * 0.07, 0, 7); c.fill(); }
+          MG.play.label(c, String(cookies), cx, cy, u * 0.5, '#fff');
+        },
+        pointer(type, x, y) {
+          if (type !== 'down') return;
+          const i = SPOTS.findIndex((s) => { const [a, b] = px(s); return Math.hypot(a - x, b - y) < Math.max(30, unit() * 0.7); });
+          if (i >= 0) build(i);
+        },
+        key(e) {
+          const b = buttons[Number(e.key) - 1];
+          if (b) { b.click(); return true; }
+          const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.key];
+          if (d) { focus = focus < 0 ? 0 : (focus + d + SPOTS.length) % SPOTS.length; return true; }
+          if (e.key === ' ' && focus >= 0) { if (!e.repeat) build(focus); return true; }
+          if (e.key === 't' || e.key === 'T') { choose(kind === 'pop' ? 'ice' : 'pop'); return true; }
+          return false;
+        },
+        // For tests: how the game stands.
+        state: () => ({ coins, cookies, wave, towers: towers.map((t) => t && t.level), build, price: (i) => (towers[i] ? (towers[i].level < 2 ? price(towers[i].kind, towers[i].level + 1) : Infinity) : price(kind, 0)) }),
+      };
+    },
+  });
+})();
