@@ -88,6 +88,7 @@
     };
     paintSound();
     const open = grade.levels.filter((l) => store.isUnlocked(p, l));
+    const mine = p.customs.filter((c) => c.pinned);
     const upNext = open.find((l) => !(p.levels[l.id] && p.levels[l.id].passed)) || open[open.length - 1];
 
     screen('home',
@@ -111,14 +112,11 @@
           h('span', { class: 'level-name' }, l.name, l.stretch && h('small', null, 'Stretch')),
           art(A.stars(got ? got.stars : 0))));
       })),
-      h('h2', null, 'My levels'),
-      h('div', { class: 'customs' },
-        p.customs.filter((c) => c.pinned).map((c) => h('div', { class: 'custom' },
-          h('button', { class: 'level', onclick: () => pickMode(asLevel(c)) },
+      mine.length > 0 && [h('h2', null, 'My levels'),
+        h('div', { class: 'customs' }, mine.map((c) =>
+          h('button', { class: 'level', onclick: () => { sfx('tap'); pickMode(asLevel(c)); } },
             h('span', { class: 'level-name' }, c.name, h('small', null, describe(c.recipe))),
-            art(A.stars((p.levels[c.id] || { stars: 0 }).stars))),
-          h('button', { class: 'edit', 'aria-label': `Change ${c.name}`, onclick: () => builder(c) }, 'Edit'))),
-        h('button', { class: 'level make', onclick: () => builder(null) }, art(A.ui('plus')), h('span', { class: 'level-name' }, 'Make a level'))),
+            art(A.stars((p.levels[c.id] || { stars: 0 }).stars)))))],
       h('div', { class: 'foot' }, btn('Grown-ups', () => gate(parent), { icon: 'grown', cls: 'plain small' })));
   }
   const asLevel = (c) => ({ id: c.id, name: c.name, recipe: c.recipe, custom: c });
@@ -133,8 +131,8 @@
   }
 
   // ---- Custom level builder ----
-  function builder(existing) {
-    const p = me();
+  function builder(existing, p) {
+    const done = () => parent(p.id);
     const r = engine.cleanRecipe(existing ? existing.recipe : {});
     let pinned = existing ? existing.pinned : true;
     const name = h('input', { type: 'text', maxlength: 24, placeholder: "Name it, like “My 7s”", autocomplete: 'off', value: existing ? existing.name : '', 'aria-label': 'Level name' });
@@ -188,18 +186,18 @@
       return c;
     }
     screen('builder',
-      topBar(existing ? 'Change level' : 'Make a level', home),
+      topBar(`${existing ? 'Change level' : 'Make a level'} for ${p.name}`, done),
       h('section', { class: 'panel' }, form),
       h('section', { class: 'panel' }, preview, h('label', null, 'Name'), name,
         h('div', { class: 'row' },
-          btn('Play', () => pickMode(asLevel(saved())), { icon: 'play', cls: 'big go' }),
-          btn('Save', () => { saved(); home(); }, { cls: 'plain' }),
+          btn('Save', () => { saved(); done(); }, { icon: 'check', cls: 'big go' }),
+          btn('Save and play', () => { store.data.current = p.id; pickMode(asLevel(saved())); }, { cls: 'plain' }),
           existing && btn('Delete', () => {
             p.customs = p.customs.filter((c) => c !== existing);
             delete p.levels[existing.id];
             delete p.ghosts[existing.id];
             store.save();
-            home();
+            done();
           }, { cls: 'plain' }))));
   }
 
@@ -370,9 +368,14 @@
         h('table', { class: 'report' },
           h('tr', null, ['Facts', 'Mastered', 'Practicing', 'Right answers'].map((t) => h('th', { scope: 'col' }, t))), engine.OPS.map(opStats)),
         weakest.length > 0 && h('div', { class: 'missed' }, h('small', null, 'Missed most'), weakest.map((t) => h('b', null, t)))),
+      p && h('section', { class: 'panel' }, h('h2', null, `Levels for ${p.name}`),
+        h('p', { class: 'lead' }, p.customs.length ? 'Tap a level to change it.' : 'Make a level for exactly the math you want practiced. It shows up on the home screen.'),
+        h('div', { class: 'customs' },
+          p.customs.map((c) => h('button', { class: 'level', 'aria-label': `Change ${c.name}`, onclick: () => builder(c, p) },
+            h('span', { class: 'level-name' }, c.name, h('small', null, describe(c.recipe) + (c.pinned ? '' : ' · not on the home screen'))),
+            h('span', { class: 'edit' }, 'Change'))),
+          h('button', { class: 'level make', onclick: () => builder(null, p) }, art(A.ui('plus')), h('span', { class: 'level-name' }, 'Make a level')))),
       p && factPanel(p),
-      p && p.customs.some((c) => !c.pinned) && h('section', { class: 'panel' }, h('h2', null, 'Levels not on the home screen'),
-        h('div', { class: 'row' }, p.customs.filter((c) => !c.pinned).map((c) => btn(c.name, () => { store.data.current = p.id; builder(c); }, { cls: 'plain' })))),
       h('section', { class: 'panel' }, h('h2', null, 'This device'),
         h('div', { class: 'setting' }, h('label', null, store.data.settings.pin ? 'PIN is on' : 'Use a PIN instead of the math question'),
           store.data.settings.pin

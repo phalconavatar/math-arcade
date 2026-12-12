@@ -106,8 +106,8 @@ input.num { width: 8.5em; }
 .stars { display: inline-flex; gap: 2px; }
 .stars svg { width: 26px; height: 26px; }
 .customs { display: grid; gap: 14px; }
-.custom { display: flex; gap: 10px; align-items: stretch; }
-.custom .edit { font-weight: 800; padding: 0 14px; border-radius: 14px; color: var(--blue); }
+.level .edit { font-weight: 800; color: var(--blue); }
+.panel .level { background: #fff; }
 .level.make { color: var(--blue); background: transparent; box-shadow: none; border: 3px dashed var(--edge); }
 
 .mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
@@ -333,6 +333,8 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 @keyframes wobble { 0%, 46%, 60%, 100% { transform: none; } 50% { transform: translateX(9px); } 55% { transform: translateX(-9px); } }
 
 @media (max-width: 700px) {
+  .report { font-size: .88rem; }
+  .report th, .report td { padding: 8px 3px; }
   .keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .key { min-height: 50px; }
   .key.pick { font-size: .85rem; padding: 0 8px; gap: 5px; }
