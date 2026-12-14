@@ -17,7 +17,7 @@
 
   MG.play.modes.push({
     id: 'drop', name: 'Sum Drop', blurb: 'Stack blocks to hit the target', accent: '#ff9d3b', best: '2345', fast: true,
-    style: 'build', travel: 9, canvas: true,
+    style: 'build', travel: 9, canvas: true, numbersOnly: true,
     how: 'Stack blocks so one column makes the target. Go over and the column tumbles. Tap a column, or use the arrow keys and space.',
     create(g) {
       const { round } = g;

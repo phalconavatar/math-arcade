@@ -185,6 +185,26 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 .fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 
+/* Stacked fractions and picture questions */
+.frac { display: inline-flex; flex-direction: column; align-items: stretch; vertical-align: middle; font-size: .68em; line-height: 1.02; text-align: center; margin: 0 .12em; }
+.frac b { padding: 0 .12em; font-weight: 800; }
+.frac i { height: .11em; min-height: 2px; border-radius: 2px; background: currentColor; font-size: 0; }
+.sight { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.sight-art { max-width: 100%; }
+.has-pic { --pic: clamp(84px, 17vh, 150px); }
+.has-pic .banner-wrap { height: calc(var(--pic) + 8px); }
+.banner.pic { display: flex; align-items: center; gap: .35em; font-size: clamp(1.4rem, 7cqw, 2.4rem); max-width: 100%; padding-block: 4px; }
+.banner.pic .sight { min-width: 0; flex: 0 1 auto; }
+.banner.pic .sight-art { height: var(--pic); width: auto; max-width: min(56cqw, 420px); }
+.flip > span { visibility: hidden; display: grid; place-items: center; }
+.flip.up > span { visibility: visible; }
+.flip .sight, .pcard .sight { justify-content: center; width: 100%; }
+.flip .sight-art { width: 90%; height: auto; max-height: 13vh; }
+.pcard .sight-art { width: 92%; height: auto; max-height: 15vh; }
+.pcard > span { width: 100%; }
+.move .sight-art { height: clamp(44px, 10vh, 84px); width: auto; }
+.missed .sight-art { height: 44px; width: auto; }
+
 /* Match Up */
 .tiles { margin: auto; padding: 14px; display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(640px, 100%); }
 .tile { min-height: clamp(84px, 17vh, 150px); border-radius: 26px; background: #fff; font-weight: 800; font-size: clamp(1.8rem, 7vw, 3.2rem); box-shadow: 0 6px 0 rgb(29 43 83 / .18); font-variant-numeric: tabular-nums; }
@@ -258,15 +278,40 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
 .goal { width: 112px; height: 112px; border-radius: 50%; background: var(--sun); display: grid; place-items: center; font-size: 2.2rem; font-weight: 800; }
 .goal.long { font-size: 1.2rem; }
 
+/* Set the Clock, Coin Shop and Pizza Parts */
+.maker { margin: auto; padding: 4px 14px 14px; width: min(640px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.big-clock { width: min(88vw, 46vh, 420px); touch-action: none; cursor: grab; }
+.clock-art, .pizza { width: 100%; }
+.dials { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.dial { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.dial .btn { width: 48px; min-height: 48px; padding: 0; font-size: 1.4rem; }
+.dial.hour b { color: #c23a22; }
+.dial.minute b { color: var(--blue); }
+.maker.shop { width: min(760px, 100%); }
+.shop-top { display: flex; gap: 14px; width: 100%; align-items: stretch; }
+.item { flex: none; width: clamp(92px, 24%, 150px); display: grid; justify-items: center; align-content: center; gap: 6px; font-size: 1.5rem; }
+.goods { width: clamp(64px, 12vh, 110px); }
+.item b { background: var(--sun); border-radius: 10px; padding: 0 .5em; white-space: nowrap; }
+.counter { flex: 1; min-width: 0; min-height: clamp(130px, 27vh, 240px); background: #fff; border: 3px dashed #9aa7cd; border-radius: 20px; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-content: center; justify-content: center; align-items: center; }
+.cash { padding: 2px; display: grid; place-items: center; border-radius: 12px; }
+.cash .money { width: 54px; max-height: 54px; }
+.cash .bill { width: 78px; }
+.cash-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cash-tray .cash { background: #fff; min-width: 68px; min-height: 68px; border-radius: 16px; box-shadow: 0 4px 0 rgb(29 43 83 / .18); padding: 4px 8px; }
+.cash-tray .cash:active { transform: translateY(3px); }
+.pie { width: min(80vw, 44vh, 400px); }
+.slice { cursor: pointer; }
+.cuts { display: flex; gap: 8px; justify-content: center; }
+
 /* Number pad */
 .pad { flex: none; padding: 8px 10px 12px; background: #0e1838; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .pad-top { display: flex; gap: 8px; justify-content: center; }
-.typed { flex: 1; max-width: 320px; background: #fff; color: var(--ink); border-radius: 14px; min-height: 52px; display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.typed { width: min(360px, 100%); margin: 0 auto; background: #fff; color: var(--ink); border-radius: 14px; min-height: 52px; display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .typed.no { animation: shake .4s; }
-.keys { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; width: min(900px, 100%); margin: 0 auto; }
+.keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(360px, 100%); margin: 0 auto; }
 .key { min-height: 58px; border-radius: 14px; background: #34467f; color: #fff; font-weight: 800; font-size: 1.6rem; box-shadow: 0 4px 0 #1c2a57; padding: 0; display: grid; place-items: center; }
 .pad-top .key { min-width: 72px; }
-.key.fire { background: var(--sun); color: var(--ink); box-shadow: 0 4px 0 #b27e00; font-size: 1.15rem; padding: 0 1.2em; }
+.key.fire { background: var(--sun); color: var(--ink); box-shadow: 0 4px 0 #b27e00; font-size: 1.15rem; }
 .missile-stage { position: relative; flex: 1; min-height: 0; }
 
 .coins { display: flex; align-items: center; gap: 6px; min-width: 84px; background: #fff; color: var(--ink); border-radius: 14px; padding: 0 12px; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
@@ -345,7 +390,6 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
   .corner .back .ui-icon { width: 34px; height: 34px; }
   .report { font-size: .88rem; }
   .report th, .report td { padding: 8px 3px; }
-  .keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .key { min-height: 50px; }
   .key.pick { font-size: .85rem; padding: 0 8px; gap: 5px; }
   .coins { min-width: 0; padding: 0 10px; }
@@ -383,6 +427,9 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
   .reveal-game { gap: 6px; padding-bottom: 8px; }
   .build { padding: 8px; gap: 4px; }
   .fighter > .creature, .fighter svg { max-height: 78px; }
+  .big-clock { width: 40vh; }
+  .maker { gap: 8px; padding-bottom: 8px; }
+  .pcard .sight-art { max-height: 10vh; }
 }
 /* Phone held sideways: the map needs the height, so the problem and answers go beside it. */
 @media (max-height: 520px) and (min-width: 560px) {
@@ -397,6 +444,42 @@ td.mastered, i.mastered { background: var(--teal); color: #fff; }
   .mode-tower .coins { min-width: 0; padding: 0 7px; gap: 4px; font-size: 1.2rem; }
   .mode-tower .coins::before { flex: none; width: 16px; height: 16px; }
   .mode-tower .answers { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Phones: Boss Battle shows either the attacks or the number pad, since both don't fit. */
+@media (max-width: 700px) and (max-height: 860px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+  .mode-boss .pad.waiting, .mode-boss .moves:not(.picking) { display: none; }
+}
+/* Wide screens: the number pad goes beside the game, so it doesn't squash it. */
+@media (min-width: 560px) and (orientation: landscape) {
+  .has-pad { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(220px, 32%, 340px); }
+  .has-pad > * { grid-column: 1; }
+  .has-pad > .pad { grid-column: 2; grid-row: 1 / -1; align-content: center; }
+  .has-pad > .pad .key { min-height: clamp(44px, 12vh, 76px); }
+  .has-pad > .pad .fire { font-size: clamp(.95rem, 1.6vw, 1.3rem); }
+}
+@media (max-height: 520px) and (min-width: 560px) and (orientation: landscape) {
+  .mode-boss:has(> .pad.waiting) { grid-template-columns: minmax(0, 1fr); }
+  .mode-boss .arena { gap: 6px; }
+  .mode-boss .fighter .avatar, .mode-boss .boss-art { width: 64px; }
+  .mode-boss .moves { min-height: 0; }
+  .mode-boss .move { padding: 4px 8px; gap: 0 10px; font-size: 1.2rem; }
+  .mode-boss.has-pic .move { display: flex; align-items: center; justify-content: center; }
+}
+/* Phone held sideways: the thing to build goes beside its buttons. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .has-pic { --pic: 64px; }
+  .mode-tower.has-pic { --pic: 92px; }
+  .maker:not(.shop) { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 26px; padding-block: 0 8px; }
+  .maker:not(.shop) > * { grid-column: 2; }
+  .maker > .big-clock, .maker > .pie { grid-column: 1; grid-row: 1 / span 4; width: min(58vh, 40vw); align-self: center; }
+  .dials { flex-direction: column; gap: 6px; }
+  .maker.shop { gap: 4px; padding-block: 0 6px; }
+  .counter { min-height: 84px; padding: 4px; }
+  .goods { width: 48px; }
+  .maker .btn { min-height: 46px; }
+  .cash-tray .cash { min-height: 50px; }
+  .cash .money { width: 44px; max-height: 44px; }
+  .cash .bill { width: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .covers i, .pcard { transition: none; }

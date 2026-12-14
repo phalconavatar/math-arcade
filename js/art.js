@@ -129,8 +129,110 @@
   ];
   const picture = (i) => ({ name: PICTURES[i % PICTURES.length][0], html: svg('0 0 400 300', PICTURES[i % PICTURES.length][1], 'picture-art') });
 
+  // ---- Pictures that are the question: clocks, coins and shaded shapes. They go on canvases too, so no CSS. ----
+  const turn = (a, r, cx = 50, cy = 50) => [+(cx + r * Math.sin(a * 6.28319)).toFixed(2), +(cy - r * Math.cos(a * 6.28319)).toFixed(2)];
+  /** A clock face in a 100 × 100 box. Short red hand for hours, long blue hand for minutes. */
+  function clockBody(t) {
+    const hand = (a, r, w, color) => `<path d="M50 50 ${turn(a, r).join(' ')}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const ticks = Array.from({ length: 60 }, (_, i) => `M${turn(i / 60, i % 5 ? 44 : 42).join(' ')} ${turn(i / 60, 46).join(' ')}`).join('');
+    return `<circle cx="50" cy="50" r="47.5" fill="#fff" stroke="${C.ink}" stroke-width="4"/><path d="${ticks}" stroke="#6f7ba6" stroke-width="1"/>` +
+      Array.from({ length: 12 }, (_, i) => { const [x, y] = turn((i + 1) / 12, 36); return txt(x, y + 0.5, i + 1, 10.5); }).join('') +
+      hand((t % 720) / 720, 17, 6, '#e0452b') + hand((t % 60) / 60, 28.5, 4, C.blue) + `<circle cx="50" cy="50" r="4.5" fill="${C.ink}"/>`;
+  }
+  const clock = (t, cls) => svg('0 0 100 100', clockBody(t), cls);
+
+  // Sized like the real coins. The letter stands in for the portrait: Penny, Nickel, Dime, Quarter.
+  const COINS = { 1: [21, 'P', '#d98a4e', '#8f4d1c'], 5: [23.5, 'N', '#d5dae6', '#76809c'], 10: [19.5, 'D', '#e6eaf2', '#76809c'], 25: [28, 'Q', '#c6cddd', '#5f6a89'] };
+  /** One coin or bill as { w, h, at(x, y) }. With `worth` a coin shows its value in place of its letter. */
+  function cash(v, worth) {
+    if (v >= 100) {
+      return {
+        w: 84, h: 40,
+        at: (x, y) => `<g transform="translate(${x} ${y})"><rect x="1" y="1" width="82" height="38" rx="5" fill="${v === 500 ? '#a9cfe0' : '#b7dba8'}" stroke="#3c7a4c" stroke-width="2"/><rect x="6" y="6" width="72" height="28" rx="3" fill="none" stroke="#3c7a4c" stroke-width="1"/><circle cx="42" cy="20" r="13" fill="#eef8e8"/>${txt(42, 20.5, `$${v / 100}`, 15, '#235c34')}</g>`,
+      };
+    }
+    const [r, letter, fill, edge] = COINS[v];
+    return {
+      w: r * 2, h: r * 2,
+      at: (x, y) => `<g transform="translate(${x + r} ${y + r})"><circle r="${r - 1.5}" fill="${fill}" stroke="${edge}" stroke-width="3"/><circle r="${r - 5.5}" fill="none" stroke="${edge}" stroke-width="1" opacity=".6"/>${txt(0, 1, worth ? `${v}¢` : letter, worth ? 14 : 19, v === 1 ? '#5a2c0b' : C.ink)}</g>`,
+    };
+  }
+  function cashRows(list, maxWidth, worth) {
+    const GAP = 5;
+    let rows = [];
+    for (const v of list) {
+      const item = cash(v, worth), bills = v >= 100, row = rows[rows.length - 1];
+      if (row && row.bills === bills && row.w + GAP + item.w <= maxWidth) {
+        row.items.push(item);
+        row.w += GAP + item.w;
+        row.h = Math.max(row.h, item.h);
+      } else rows.push({ items: [item], w: item.w, h: item.h, bills });
+    }
+    if (rows.length === 2 && rows[0].w + GAP + rows[1].w <= maxWidth) { // bills and coins side by side when there's room
+      const [a, b] = rows;
+      rows = [{ items: a.items.concat(b.items), w: a.w + GAP + b.w, h: Math.max(a.h, b.h) }];
+    }
+    const w = Math.max(...rows.map((r) => r.w)), h = rows.reduce((s, r) => s + r.h + GAP, -GAP);
+    let y = 0, body = '';
+    for (const r of rows) {
+      let x = (w - r.w) / 2;
+      for (const it of r.items) { body += it.at(x, y + (r.h - it.h) / 2); x += it.w + GAP; }
+      y += r.h + GAP;
+    }
+    return { w, h, body };
+  }
+  /** Slice i of n in a circle of radius r around (50, 50). */
+  const slice = (i, n, r) => `M50 50 ${turn(i / n, r).join(' ')}A${r} ${r} 0 0 1 ${turn((i + 1) / n, r).join(' ')}Z`;
+  const part = (on) => `fill="${on ? C.coral : '#fff'}" stroke="${C.ink}" stroke-width="2.5" stroke-linejoin="round"`;
+  const partsRow = (top, bottom, y = 0, w = 150, h = 46) => Array.from({ length: bottom }, (_, i) =>
+    `<rect x="${(2 + (i * (w - 4)) / bottom).toFixed(2)}" y="${y + 2}" width="${((w - 4) / bottom).toFixed(2)}" height="${h - 4}" ${part(i < top)}/>`).join('');
+  /** The picture a problem asks about, as { w, h, html }. */
+  function sight(s, maxWidth = 320) {
+    const out = (w, h, body) => ({ w, h, html: svg(`0 0 ${+w.toFixed(1)} ${+h.toFixed(1)}`, body, 'sight-art') });
+    if (s.kind === 'clock') return out(100, 100, clockBody(s.t));
+    if (s.kind === 'money') { const r = cashRows(s.coins, maxWidth); return out(r.w, r.h, r.body); }
+    if (s.bar) return out(150, 46, partsRow(s.top, s.bottom));
+    return out(100, 100, Array.from({ length: s.bottom }, (_, i) => `<path d="${slice(i, s.bottom, 47)}" ${part(i < s.top)}/>`).join(''));
+  }
+  /** The hint picture for a time, money or fraction problem, or '' when there's nothing to add. */
+  function hint(p) {
+    const frame = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" class="dots" style="max-width:${w * 1.5}px" aria-hidden="true">${body}</svg>`;
+    if (p.kind === 'read') { // minutes around the outside
+      return frame(140, 140, `<g transform="translate(20 20)">${clockBody(p.sight.t)}</g>` +
+        Array.from({ length: 12 }, (_, i) => txt(...turn(i / 12, 59, 70, 70), `:${String(i * 5).padStart(2, '0')}`, 10, C.blue)).join(''));
+    }
+    if (p.sight && p.sight.kind === 'money') { const r = cashRows(p.sight.coins, 320, true); return frame(r.w, r.h, r.body); }
+    const list = p.options ? p.options.slice().sort() : p.parts;
+    if (!list) return '';
+    const { top, bottom } = MG.topics;
+    return frame(210, list.length * 34, list.map((v, i) => {
+      const unknown = p.kind === 'equal' && i > 0; // the bar to fill in
+      return partsRow(unknown ? 0 : top(v), bottom(v), i * 34, 150, 30) + txt(182, i * 34 + 16, `${unknown ? '?' : top(v)}/${bottom(v)}`, 18);
+    }).join(''));
+  }
+
+  // ---- Things the hands-on games are made of ----
+  const GOODS = [
+    ['a ball', `<circle cx="50" cy="50" r="38" fill="${C.coral}"/><path d="M14 40q36 20 72 0M14 60q36-20 72 0" stroke="#fff" stroke-width="6" fill="none"/>`],
+    ['a kite', `<path d="M50 6 82 44 50 82 18 44Z" fill="${C.blue}"/><path d="M50 6v76M18 44h64" stroke="#fff" stroke-width="4"/><path d="M50 82q14 8 0 16" stroke="${C.ink}" stroke-width="4" fill="none"/>`],
+    ['an apple', `<path d="M50 30Q20 14 14 46q0 36 26 46 10-4 20 0 26-10 26-46-6-32-36-16Z" fill="#e0452b"/><path d="M50 30q0-14 8-22" stroke="#6b4a2b" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M56 18q18-12 24 0-12 10-24 0Z" fill="${C.leaf}"/>`],
+    ['a book', `<rect x="18" y="12" width="64" height="76" rx="6" fill="${C.grape}"/><rect x="26" y="12" width="5" height="76" fill="#fff" opacity=".5"/><rect x="40" y="26" width="32" height="20" rx="4" fill="${C.sun}"/>`],
+    ['a robot', `<rect x="28" y="48" width="44" height="38" rx="8" fill="#9fb8e8"/><rect x="22" y="14" width="56" height="32" rx="12" fill="#9fb8e8"/><circle cx="40" cy="30" r="6" fill="${C.ink}"/><circle cx="60" cy="30" r="6" fill="${C.ink}"/><path d="M50 14V4" stroke="${C.ink}" stroke-width="4"/><circle cx="50" cy="66" r="7" fill="${C.sun}"/>`],
+  ];
+  const goods = (i) => ({ name: GOODS[i % GOODS.length][0], html: svg('0 0 100 100', GOODS[i % GOODS.length][1], 'goods') });
+  const money = (v) => { const c = cash(v); return svg(`0 0 ${c.w} ${c.h}`, c.at(0, 0), v >= 100 ? 'money bill' : 'money'); };
+  /** A pizza cut into n slices; the ones in `on` have topping. Each can be tapped through its data-slice. */
+  function pizza(n, on) {
+    const spots = [[0.5, 0.62], [0.28, 0.84], [0.72, 0.84]].slice(0, n > 8 ? 1 : 3); // [part of the slice's angle, part of the radius]
+    const topping = (i) => spots.map(([a, r]) => { const [x, y] = turn((i + a) / n, 44 * r); return `<circle cx="${x}" cy="${y}" r="${n > 5 ? 3.2 : 4.6}" fill="#e0452b"/>`; }).join('');
+    return svg('0 0 100 100', '<circle cx="50" cy="50" r="49" fill="#d9964a"/>' + Array.from({ length: n }, (_, i) =>
+      `<g data-slice="${i}" class="slice"${n > 1 ? ` role="button" tabindex="0" aria-pressed="${on.has(i)}" aria-label="Slice ${i + 1}"` : ''}><path d="${n === 1 ? 'M50 6a44 44 0 1 0 .01 0Z' : slice(i, n, 44)}" fill="${on.has(i) ? C.sun : '#fff1cf'}" stroke="#a8620a" stroke-width="1.6" stroke-linejoin="round"/>${on.has(i) ? topping(i) : ''}</g>`).join(''), 'pizza')
+      .replace(' aria-hidden="true"', '');
+  }
+
   // ---- "Learn" dots: the problem as things to count ----
   function dots(p) {
+    if (p.topic) return hint(p);
     const { op, a, b, c } = p;
     const plusMinus = op === 'add' || op === 'sub';
     const n = op === 'add' || op === 'mul' ? c : a;
@@ -153,15 +255,27 @@
     return `<svg viewBox="0 0 ${w} ${h}" class="dots" style="max-width:${w * 1.5}px" aria-hidden="true">${out}</svg>`;
   }
 
+  Object.assign(ICONS, {
+    clock: `<g transform="translate(8 8) scale(.84)">${clockBody(605)}</g>`,
+    shop: `<g transform="translate(20 2) scale(.58)">${GOODS[0][1]}</g><g transform="translate(8 58) scale(.74)">${cashRows([25, 10], 200).body}</g>`,
+    pizza: `<circle cx="50" cy="50" r="42" fill="#d9964a"/>${[0, 1, 2, 3].map((i) => `<path d="${slice(i, 4, 37)}" fill="${i < 3 ? C.sun : '#fff1cf'}" stroke="#a8620a" stroke-width="2.5"/>`).join('')}${[[64, 34], [66, 64], [36, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#e0452b"/>`).join('')}`,
+  });
+
   // ---- Demo animations: how to play, with no words. Timing lives in style.css (.demo). ----
   const hand = (x, y) => `<g transform="translate(${x} ${y})"><g class="demo-hand"><path d="M-3-2v-20a6 6 0 0 1 12 0v13l16 4q8 3 6 11l-4 16q-2 8-10 8H4q-6 0-9-6L-14 8q-3-8 4-9Z" transform="translate(0 22)" fill="#fff" stroke="${C.ink}" stroke-width="3.5" stroke-linejoin="round"/></g></g>`;
   const win = (x, y) => `<g class="demo-win">${star(x - 34, y - 22, 9)}${star(x + 34, y - 18, 7)}${star(x, y - 40, 8)}</g>`;
-  function demo(id, variant) {
+  const SAMPLE = { // [question, wrong, right, wrong] for the demos of time, money and fraction levels
+    time: [`<g transform="translate(122 2) scale(.56)">${clockBody(180)}</g>`, '4:00', '3:00', '2:00'],
+    money: [`<g transform="translate(112 4) scale(.8)">${cashRows([5, 1], 200).body}</g>`, '7¢', '6¢', '2¢'],
+    fractions: [`<g transform="translate(95 8) scale(.74)">${partsRow(3, 4)}</g>`, '1/4', '3/4', '4/5'],
+  };
+  function demo(id, variant, topic) {
     const dark = id === 'asteroid' || id === 'missile';
-    const ask = txt(150, 24, '1 + 2', 26, dark ? '#fff' : C.ink);
-    const spot = [[60, 100], [150, 92], [240, 104]], nums = [4, 3, 2];
+    const sample = ['asteroid', 'balloon', 'snake', 'match', 'fishing', 'mole', 'jump', 'tower'].includes(id) && SAMPLE[topic], digits = sample ? 17 : 24;
+    const ask = sample ? sample[0] : txt(150, 24, '1 + 2', 26, dark ? '#fff' : C.ink);
+    const spot = [[60, 100], [150, 92], [240, 104]], nums = sample ? sample.slice(1) : [4, 3, 2];
     const three = (shape, color = '#fff') => ask +
-      spot.map(([x, y], i) => `<g class="${i === 1 ? 'demo-pop' : ''}">${shape(x, y, i)}${txt(x, y + 1, nums[i], 24, color)}</g>`).join('') +
+      spot.map(([x, y], i) => `<g class="${i === 1 ? 'demo-pop' : ''}">${shape(x, y, i)}${txt(x, y + 1, nums[i], digits, color)}</g>`).join('') +
       win(150, 92) + hand(150, 98);
     const handOfCards = (top, labels) => top + card(40, 96, 54, 70, labels[0]) +
       `<g class="demo-up">${card(123, 96, 54, 70, labels[1])}</g>` + card(206, 96, 54, 70, labels[2]) + win(150, 100) + hand(150, 136);
@@ -170,14 +284,19 @@
       `<rect x="${86 + i * 46}" y="126" width="38" height="38" rx="10" fill="${n === 3 ? C.sun : '#fff'}" stroke="${C.ink}" stroke-width="2"/>${txt(105 + i * 46, 146, n, 22)}`).join('') + hand(151, 146);
     const brick = (x, y, n, fill) => `<rect x="${x}" y="${y}" width="46" height="34" rx="8" fill="${fill}"/>${txt(x + 23, y + 18, n, 20, '#fff')}`;
     const bodies = {
+      clock: () => txt(62, 90, '3:00', 34) + `<g transform="translate(120 14) scale(1.5)">${clockBody(180)}</g>` + win(225, 70) + hand(246, 90),
+      shop: () => `<g transform="translate(30 20) scale(.8)">${GOODS[0][1]}</g>${txt(70, 124, '6¢', 30)}<rect x="130" y="14" width="150" height="76" rx="12" fill="#fff"/>` +
+        cash(5).at(150, 30) + `<g class="demo-fall">${cash(1).at(214, 32)}</g>` + cash(5).at(150, 112) + cash(1).at(214, 114) + win(235, 64) + hand(234, 136),
+      pizza: () => txt(62, 90, '3/4', 38) + `<g transform="translate(120 14) scale(1.5)"><circle cx="50" cy="50" r="49" fill="#d9964a"/>${[0, 1, 2, 3].map((i) =>
+        `<path d="${slice(i, 4, 44)}" fill="${i === 1 || i === 2 ? C.sun : '#fff1cf'}" stroke="#a8620a" stroke-width="1.6"/>`).join('')}<path class="demo-cube" d="${slice(0, 4, 44)}" fill="${C.sun}" stroke="#a8620a" stroke-width="1.6"/></g>` + hand(212, 62),
       fishing: () => `<path d="M0 46h300v114q0 20-20 20H20q-20 0-20-20Z" fill="#8fd6ee"/>` + three((x, y, i) => { const f = [C.coral, C.blue, C.teal][i]; return `<path d="M${x - 24} ${y}l-18-14v28Z" fill="${f}"/><ellipse cx="${x}" cy="${y}" rx="30" ry="20" fill="${f}"/><circle cx="${x + 20}" cy="${y - 5}" r="3" fill="${C.ink}"/>`; }),
       mole: () => three((x, y, i) => `<ellipse cx="${x}" cy="${y + 34}" rx="36" ry="9" fill="#6b4a2b"/><path d="M${x - 24} ${y + 34}v-44a24 24 0 0 1 48 0v44Z" fill="#8d5f3c"/><circle cx="${x - 8}" cy="${y - 18}" r="3" fill="${C.ink}"/><circle cx="${x + 8}" cy="${y - 18}" r="3" fill="${C.ink}"/>`),
-      jump: () => ask + spot.map(([x, y], i) => `<rect x="${x - 34}" y="${y - 26}" width="68" height="26" rx="10" fill="${C.sun}"/>${txt(x, y - 12, nums[i], 20)}`).join('') +
+      jump: () => ask + spot.map(([x, y], i) => `<rect x="${x - 34}" y="${y - 26}" width="68" height="26" rx="10" fill="${C.sun}"/>${txt(x, y - 12, nums[i], sample ? 17 : 20)}`).join('') +
         `<rect x="106" y="158" width="88" height="14" rx="7" fill="${C.leaf}"/><g class="demo-leap"><circle cx="150" cy="140" r="17" fill="${C.grape}"/><circle cx="144" cy="136" r="4" fill="#fff"/><circle cx="156" cy="136" r="4" fill="#fff"/></g>` + win(150, 62) + hand(172, 84),
       drop: () => txt(150, 24, '? + ? = 5', 24) + [40, 96, 152, 208].map((x) => `<rect x="${x}" y="44" width="52" height="128" rx="10" fill="#fff"/>`).join('') +
         brick(43, 134, 4, C.blue) + brick(155, 134, 2, C.coral) + `<g class="demo-fall">${brick(155, 98, 3, C.teal)}</g>` + win(178, 100) + hand(190, 130),
       tower: () => `<path d="M0 84h250" stroke="#e8c98c" stroke-width="26"/>` + ask + `<circle cx="266" cy="84" r="20" fill="#c98d4b"/><g class="demo-pop"><path d="M196 94V80a14 14 0 0 1 28 0v14Z" fill="${C.grape}"/><circle cx="205" cy="79" r="3" fill="#fff"/><circle cx="215" cy="79" r="3" fill="#fff"/></g><rect x="52" y="42" width="22" height="28" rx="4" fill="#eef1fa"/><circle cx="63" cy="40" r="14" fill="${C.coral}"/>` +
-        [4, 3, 2].map((n, i) => `<rect x="${46 + i * 72}" y="122" width="60" height="42" rx="12" fill="${n === 3 ? C.sun : '#fff'}" stroke="${C.ink}" stroke-width="2"/>${txt(76 + i * 72, 144, n, 24)}`).join('') + win(210, 84) + hand(152, 146),
+        nums.map((n, i) => `<rect x="${46 + i * 72}" y="122" width="60" height="42" rx="12" fill="${i === 1 ? C.sun : '#fff'}" stroke="${C.ink}" stroke-width="2"/>${txt(76 + i * 72, 144, n, digits)}`).join('') + win(210, 84) + hand(152, 146),
       racer: () => keys(`<rect x="0" y="84" width="300" height="32" fill="#4b587f"/><path d="M16 100h30M86 100h30M156 100h30M226 100h30" stroke="#fff" stroke-width="4"/><g class="demo-zoom">${carBody(80, 92, 0.7, C.coral)}</g>`),
       boss: () => keys(`<g transform="translate(34 46) scale(.7)"><circle cx="50" cy="54" r="36" fill="${C.sun}"/><circle cx="40" cy="48" r="7" fill="#fff"/><circle cx="62" cy="48" r="7" fill="#fff"/><circle cx="42" cy="49" r="3" fill="${C.ink}"/><circle cx="64" cy="49" r="3" fill="${C.ink}"/><path d="M36 68q14 12 28 0" stroke="${C.ink}" stroke-width="5" fill="none" stroke-linecap="round"/></g><g class="demo-shake">${bossBody(0, 204, 44, 0.74)}</g>` + win(240, 78)),
       asteroid: () => three((x, y) => rock(x, y, 26), C.ink) + ship(150, 160, 0.9),
@@ -220,5 +339,5 @@
   }
   const look = (profile, kind) => (PRIZES[kind].items[profile.look[kind]] || PRIZES[kind].items[0])[2];
 
-  MG.art = { C, avatar, AVATARS: AV.length, icon, ui, stars, robo, picture, PICTURES: PICTURES.length, dots, demo, boss, heart, bolt, PRIZES, prizeArt, cityPath, look };
+  MG.art = { C, avatar, AVATARS: AV.length, icon, ui, stars, robo, picture, PICTURES: PICTURES.length, dots, demo, boss, heart, bolt, PRIZES, prizeArt, cityPath, look, sight, clock, money, goods, GOODS: GOODS.length, pizza };
 })();

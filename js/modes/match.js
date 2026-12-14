@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
-  const { h, art } = MG.ui;
+  const { h, art, rich, face: problemFace } = MG.ui;
 
   MG.play.modes.push({
     id: 'match', name: 'Match Up', blurb: 'Tap the answer, or find pairs', accent: '#2f80ed',
@@ -16,7 +16,7 @@
 
   function tap(g) {
     const little = g.recipe.choices === 3;
-    let learn = little, problem = null, busy = true, buttons = [];
+    let learn = little, problem = null, busy = true, buttons = [], answerTile = null;
     const limit = g.recipe.timer === 'fast' ? 1 : 2; // × par: how long the bonus bar lasts
     const bar = h('i');
     const dots = h('span', { class: 'art' });
@@ -38,9 +38,10 @@
       if (!problem) return g.finish();
       g.ask(problem);
       help();
-      buttons = g.round.choices(problem, Math.min(4, MG.engine.choiceCount(g.recipe))).map((n) =>
-        h('button', { class: 'tile', onclick: (e) => choose(e.currentTarget, n) }, MG.engine.fmt(n)));
-      buttons.forEach((b, i) => { b.value = i; });
+      const values = g.round.choices(problem, Math.min(4, MG.engine.choiceCount(g.recipe)));
+      buttons = values.map((n) =>
+        h('button', { class: 'tile', onclick: (e) => choose(e.currentTarget, n) }, rich(g.show(n))));
+      answerTile = buttons[values.indexOf(problem.answer)];
       tiles.classList.toggle('three', buttons.length === 3);
       tiles.replaceChildren(...buttons);
       busy = false;
@@ -49,8 +50,7 @@
       if (busy || !g.live) return;
       busy = true;
       const ok = n === problem.answer;
-      const right = buttons.find((b) => b.textContent === MG.engine.fmt(problem.answer));
-      right.classList.add('yes');
+      answerTile.classList.add('yes');
       if (ok) { g.right(problem); g.sparkleAt(button); } else { button.classList.add('no'); g.wrong(problem); }
       g.after(ok ? 0.65 : 2, ask);
     }
@@ -72,7 +72,7 @@
     const board = h('div', { class: 'memory', style: `--back:${MG.art.look(g.profile, 'card')};--cols:${pairs === 4 ? 2 : 3}` });
     g.stage.append(board);
     g.banner('Find the pairs', 'say');
-    let up = [], left = 0, boards = 0, busy = false;
+    let up = [], dealt = [], left = 0, boards = 0, busy = false;
     const { round } = g;
     round.total = pairs * 2;
     round.minSeconds = 0;
@@ -80,17 +80,18 @@
     function deal() {
       const used = [];
       for (let i = 0; i < pairs; i++) { // every answer on the board is different, so each pair is unmistakable
-        const p = round.extra((q) => !used.some((u) => u.answer === q.answer));
+        const p = round.extra((q) => !used.some((u) => MG.topics.worth(u) === MG.topics.worth(q)));
         if (p) used.push(p);
       }
       boards++;
       left = used.length;
       round.total = round.answered + used.length * (3 - boards);
-      const cards = MG.engine.shuffle(Math.random, used.flatMap((p) => [{ p, sum: true, text: p.text }, { p, sum: false, text: MG.engine.fmt(p.answer) }]));
+      const cards = MG.engine.shuffle(Math.random, used.flatMap((p) => [{ p, sum: true, text: p.text, look: () => problemFace(p, 130) }, { p, sum: false, text: MG.topics.show(p, p.answer), look: () => rich(MG.topics.show(p, p.answer)) }]));
       cards.forEach((c, i) => {
-        c.el = h('button', { class: 'flip' + (c.sum ? ' sum' : ''), 'aria-label': `Card ${i + 1}, face down`, onclick: () => flip(c, i) }, c.text);
+        c.el = h('button', { class: 'flip' + (c.sum ? ' sum' : ''), 'aria-label': `Card ${i + 1}, face down`, onclick: () => flip(c, i) }, h('span', null, c.look()));
         c.name = `Card ${i + 1}`;
       });
+      dealt = cards;
       board.replaceChildren(...cards.map((c) => c.el));
       g.progress();
     }
@@ -108,7 +109,7 @@
       busy = true;
       if (a.p === b.p) {
         g.right(a.p, { timed: false });
-        g.banner(a.p.full);
+        g.solved(a.p);
         a.done = b.done = true;
         g.sparkleAt(c.el);
         g.after(0.6, () => {
@@ -125,6 +126,6 @@
       }
     }
     deal();
-    return {};
+    return { state: () => up, cards: () => dealt }; // for tests
   }
 })();

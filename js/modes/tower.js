@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
-  const { h, art } = MG.ui;
+  const { h, rich } = MG.ui;
   const PATH = [[-0.05, 0.17], [0.88, 0.17], [0.88, 0.5], [0.12, 0.5], [0.12, 0.83], [0.93, 0.83]];
   const SPOTS = [[0.26, 0.335], [0.5, 0.335], [0.73, 0.335], [0.27, 0.665], [0.5, 0.665], [0.74, 0.665]];
   const COOKIES = 10, PAY = 10;
@@ -18,7 +18,7 @@
     style: 'choice', travel: 2.5, canvas: true,
     how: 'Right answers earn coins. Tap a + to build a tower, and it zaps any critter that walks through its circle. Tap a tower to make it stronger.',
     create(g) {
-      let problem = null, busy = true, buttons = [], coins = 20, kind = 'pop', cookies = COOKIES, focus = -1;
+      let problem = null, busy = true, buttons = [], values = [], coins = 20, kind = 'pop', cookies = COOKIES, focus = -1;
       let towers = SPOTS.map(() => null), critters = [], shots = [], wave = 0, toCome = 0, wait = 6, nope = null;
       let stopped = 0, news = '', newsLeft = 0, ouch = 0;
       const tell = MG.play.stepLine(g);
@@ -44,8 +44,9 @@
         if (!problem) return end(`${cookies} ${cookies === 1 ? 'cookie' : 'cookies'} saved!`);
         ease += ((problem.par + 3) / 8 - ease) * 0.5;
         g.ask(problem);
-        buttons = g.round.choices(problem, Math.min(4, MG.engine.choiceCount(g.recipe))).map((n) =>
-          h('button', { class: 'key', onclick: (e) => answer(e.currentTarget, n) }, MG.engine.fmt(n)));
+        values = g.round.choices(problem, Math.min(4, MG.engine.choiceCount(g.recipe)));
+        buttons = values.map((n) =>
+          h('button', { class: 'key', onclick: (e) => answer(e.currentTarget, n) }, h('span', null, rich(g.show(n)))));
         row.replaceChildren(...buttons);
         busy = false;
       }
@@ -53,7 +54,7 @@
         if (busy || !g.live) return;
         busy = true;
         const ok = n === problem.answer;
-        buttons.find((b) => b.textContent === MG.engine.fmt(problem.answer)).classList.add('yes');
+        buttons[values.indexOf(problem.answer)].classList.add('yes');
         if (ok) { coins += PAY; paintCoins(); g.right(problem); } else { button.classList.add('no'); g.wrong(problem); }
         g.after(ok ? 0.45 : 1.8, ask);
       }

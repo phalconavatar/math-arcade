@@ -42,18 +42,44 @@
       { name: 'Speed round', recipe: { ops: AS.concat(MD), maxAnswer: 20, maxFactor: 12, timer: 'fast' } },
     ] },
   ];
-  GRADES.forEach((g) => g.levels.forEach((l, i) => {
+  /** Topics sit beside the grades, with their own path of levels. */
+  const topic = (id, name, levels) => ({ id, name, topic: true, levels: levels.map(([n, recipe, stretch]) => ({ name: n, stretch, recipe: Object.assign({ topic: id, choices: 4 }, recipe) })) });
+  const TOPICS = [
+    topic('time', 'Time', [
+      ['Hours and half hours', { kind: 'read', step: 30 }],
+      ['Count by 5 minutes', { kind: 'read', step: 5 }],
+      ['To the minute', { kind: 'read', step: 1 }],
+      ['How long?', { kind: 'between' }],
+      ['What time will it be?', { kind: 'later' }],
+    ]),
+    topic('money', 'Money', [
+      ['One kind of coin', { kind: 'oneKind' }],
+      ['Mixed coins', { kind: 'coins' }],
+      ['Dollars and coins', { kind: 'cash' }],
+      ['Making change', { kind: 'change' }],
+    ]),
+    topic('fractions', 'Fractions', [
+      ['Name the fraction', { kind: 'name' }],
+      ['Which is the biggest?', { kind: 'biggest' }],
+      ['Equal fractions', { kind: 'equal' }],
+      ['Add and subtract', { kind: 'sum' }],
+      ['Different bottom numbers', { kind: 'sum', mixed: true }, true],
+    ]),
+  ];
+  const ALL = GRADES.concat(TOPICS);
+  ALL.forEach((g) => g.levels.forEach((l, i) => {
     l.id = `${g.id}-${i + 1}`;
     l.grade = g.id;
     l.index = i;
   }));
 
   MG.levels = {
-    GRADES,
-    grade: (id) => GRADES.find((g) => g.id === id) || GRADES[0],
-    level: (id) => GRADES.flatMap((g) => g.levels).find((l) => l.id === id),
+    GRADES, TOPICS,
+    grade: (id) => ALL.find((g) => g.id === id) || GRADES[0],
+    level: (id) => ALL.flatMap((g) => g.levels).find((l) => l.id === id),
     /** "Big" recipes are long problems that suit the calm modes better than the fast ones. */
     isBig(recipe) {
+      if (recipe.topic) return false;
       const addSub = recipe.ops.some((o) => o === 'add' || o === 'sub');
       return !!(recipe.mulA || recipe.divB || (addSub && recipe.maxAnswer > 100));
     },

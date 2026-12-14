@@ -17,6 +17,16 @@
     return el;
   }
   const art = (html, cls = 'art') => h('span', { class: cls, html });
+  const FRAC = /((?:\d+|\?)\/\d+)/;
+  /** Text as page nodes, with 3/4 stacked the way it's written in school. */
+  const rich = (text) => String(text).split(FRAC).filter(Boolean).map((t) => {
+    if (!FRAC.test(t)) return t;
+    const [top, bottom] = t.split('/');
+    return h('span', { class: 'frac' }, h('b', null, top), h('i', null, '/'), h('b', null, bottom));
+  });
+  /** A problem as page nodes: its picture if it has one, or its text. */
+  const face = (p, maxWidth) => (p.sight ? h('span', { class: 'sight', role: 'img', 'aria-label': p.sight.kind === 'clock' ? 'A clock' : p.text, html: MG.art.sight(p.sight, maxWidth).html }) : h('span', { class: 'sum-text' }, rich(p.card || p.text)));
+  const solvedFace = (p) => (p.sight ? [face(p), ' = ', ...rich(MG.topics.show(p, p.answer))] : rich(p.full));
 
   // ---- Sound: a few soft beeps, off unless switched on ----
   let audio = null;
@@ -66,6 +76,7 @@
       this.ended = false;
       this.round = new MG.Round({ recipe, mode, profile, clock: () => this.time });
       this.recipe = this.round.recipe;
+      this.problem = null; // the one on screen
       this.build();
       this.impl = mode.create(this);
       this.progress();
@@ -84,7 +95,7 @@
       };
       this.stage = h('div', { class: 'stage' });
       this.fx = h('canvas', { class: 'fx' });
-      this.el = h('main', { class: `play ${this.mode.dark ? 'dark' : 'light'} mode-${this.mode.id}`, style: `--accent:${this.mode.accent}` },
+      this.el = h('main', { class: `play ${this.mode.dark ? 'dark' : 'light'} mode-${this.mode.id}${['read', 'oneKind', 'coins', 'cash', 'name'].includes(this.recipe.kind) && !this.mode.topic ? ' has-pic' : ''}`, style: `--accent:${this.mode.accent}` },
         h('header', { class: 'play-top' },
           h('div', { class: 'corner' }, this.ui.pause, this.ui.back),
           h('div', { class: 'head' },
@@ -174,13 +185,29 @@
 
     // ---- What modes call ----
     banner(text, kind = '') {
-      this.ui.banner.textContent = text;
+      this.ui.banner.replaceChildren(...rich(text));
       this.ui.banner.className = 'banner ' + kind;
       this.ui.banner.style.setProperty('--len', Math.max(1, text.length)); // long sums shrink to fit phones
     }
-    ask(p) { this.banner(p.missing ? p.text : `${p.text} = ?`); }
+    ask(p) {
+      this.problem = p;
+      if (p.sight) this.picture(p, '?');
+      else this.banner(p.ask || (p.missing ? p.text : `${p.text} = ?`));
+    }
+    /** A picture question, like a clock face, in place of the text one. */
+    picture(p, answer, kind = '') {
+      this.banner(`= ${answer}`, 'pic ' + kind);
+      this.ui.banner.prepend(face(p, 200));
+    }
+    /** The finished equation. */
+    solved(p, kind = '') {
+      if (p.sight) this.picture(p, MG.topics.show(p, p.answer), kind);
+      else this.banner(p.full, kind);
+    }
     /** Show the whole equation for a moment; every mode does this after a miss. */
-    reveal(p) { this.banner(p.full, 'reveal'); }
+    reveal(p) { this.solved(p, 'reveal'); }
+    /** An answer to the current problem as kids read it: 7, 3:45, $1.25 or 3/4. */
+    show(value) { return MG.topics.show(this.problem, value); }
 
     sparkle(x, y, n = 18) {
       const colors = ['#ffc531', '#ff7a59', '#3ddbb3', '#7fd4ff', '#ffffff'];
@@ -255,6 +282,8 @@
   const FONT = 'ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif';
   /** Centered text that shrinks to fit maxWidth. */
   function label(c, text, x, y, size, color, maxWidth) {
+    if (MG.play.onLabel) MG.play.onLabel(c, text, x, y); // the play-through test reads the screen here
+    if (FRAC.test(text)) return fractions(c, text, x, y, size, color, maxWidth);
     c.font = `800 ${size}px ${FONT}`;
     const w = maxWidth ? c.measureText(text).width : 0;
     if (w > maxWidth) c.font = `800 ${(size * maxWidth) / w}px ${FONT}`;
@@ -262,6 +291,34 @@
     c.textBaseline = 'middle';
     c.fillStyle = color;
     c.fillText(text, x, y + size * 0.05);
+  }
+  /** The same for text with fractions in it, drawn one number over the other. */
+  function fractions(c, text, x, y, size, color, maxWidth) {
+    const parts = text.split(FRAC).filter(Boolean), small = 0.74;
+    const font = (s) => { c.font = `800 ${s}px ${FONT}`; };
+    const widths = (s) => parts.map((t) => {
+      if (!FRAC.test(t)) { font(s); return c.measureText(t).width; }
+      font(s * small);
+      return Math.max(...t.split('/').map((n) => c.measureText(n).width)) + s * 0.16;
+    });
+    const total = (s) => widths(s).reduce((a, b) => a + b, 0);
+    if (maxWidth && total(size) > maxWidth) size *= maxWidth / total(size);
+    const w = widths(size);
+    let left = x - w.reduce((a, b) => a + b, 0) / 2;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    parts.forEach((t, i) => {
+      const mid = left + w[i] / 2;
+      if (FRAC.test(t)) {
+        const [top, bottom] = t.split('/');
+        font(size * small);
+        c.fillText(top, mid, y - size * 0.37);
+        c.fillText(bottom, mid, y + size * 0.46);
+        c.fillRect(left + size * 0.03, y - size * 0.04, w[i] - size * 0.06, Math.max(1.5, size * 0.08));
+      } else { font(size); c.fillText(t, mid, y + size * 0.05); }
+      left += w[i];
+    });
   }
   function roundRect(c, x, y, w, hh, r) {
     c.beginPath();
@@ -279,34 +336,47 @@
     img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"`));
     return img;
   }
+  /** A problem's picture for a canvas: { img, w, h }. */
+  function sightSprite(p, maxWidth) {
+    const s = MG.art.sight(p.sight, maxWidth), img = new Image();
+    img.src = 'data:image/svg+xml,' + encodeURIComponent(s.html.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${s.w * 3}" height="${s.h * 3}"`));
+    return { img, w: s.w, h: s.h };
+  }
   const drawSprite = (c, img, x, y, size) => { if (img.complete && img.naturalWidth) c.drawImage(img, x - size / 2, y - size / 2, size, size); };
 
   /** The big number pad for Type-it modes. Also takes the keyboard: pass key events to .key(e). */
   function numberPad(g, goLabel, submit) {
     let typed = '';
+    const entry = MG.topics.entry(g.recipe); // 345 can mean 345, 3:45 or $3.45
     const box = h('div', { class: 'typed', 'aria-live': 'polite' });
-    const show = () => { box.textContent = typed ? MG.engine.fmt(typed) : ''; };
-    const digit = (d) => { if (typed.length < 7) { typed = typed === '0' ? d : typed + d; show(); } };
+    const show = () => { box.textContent = typed ? entry.show(typed) : ''; };
+    const digit = (d) => { if (typed.length < entry.max) { typed = typed === '0' ? d : typed + d; show(); } };
     const erase = () => { typed = typed.slice(0, -1); show(); };
     const clear = () => { typed = ''; show(); };
-    const go = () => { if (!typed) return; const n = Number(typed); clear(); submit(n); };
+    const go = () => { if (!typed) return; const n = entry.value(typed); if (n === null) return shake(); clear(); submit(n); };
+    const slash = () => { if (typed && !typed.includes('/')) { typed += '/'; show(); } };
+    function shake() {
+      box.classList.remove('no');
+      void box.offsetWidth; // restarts the animation
+      box.classList.add('no');
+    }
     const key = (label, aria, fn, cls = '') =>
       h('button', { class: 'key ' + cls, 'aria-label': aria, tabindex: -1, onclick: () => { if (g.live) fn(); } }, label);
+    const eraser = key(art(MG.art.ui('erase')), 'Erase', erase, 'erase');
     const el = h('div', { class: 'pad' },
-      h('div', { class: 'pad-top' }, key(art(MG.art.ui('erase')), 'Erase', erase), box, key(goLabel, goLabel, go, 'fire')),
-      h('div', { class: 'keys' }, '1234567890'.split('').map((d) => key(d, d, () => digit(d)))));
+      entry.slash ? h('div', { class: 'pad-top' }, box, eraser) : box,
+      h('div', { class: 'keys' }, '123456789'.split('').map((d) => key(d, d, () => digit(d))), // laid out like a phone
+        entry.slash ? key('/', 'Over', slash, 'slash') : eraser, key('0', '0', () => digit('0')), key(goLabel, goLabel, go, 'fire')));
+    g.el.classList.add('has-pad');
     g.el.append(el);
     g.resize();
     return {
       clear,
       el,
-      shake() {
-        box.classList.remove('no');
-        void box.offsetWidth; // restarts the animation
-        box.classList.add('no');
-      },
+      shake,
       key(e) {
         if (/^\d$/.test(e.key)) digit(e.key);
+        else if (e.key === '/' && entry.slash) slash();
         else if (e.key === 'Backspace') erase();
         else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) go(); }
         else return false;
@@ -327,6 +397,6 @@
     };
   }
 
-  MG.ui = { h, art, sfx, toggleSound };
-  MG.play = { Game, modes, label, roundRect, sprite, drawSprite, numberPad, stepLine };
+  MG.ui = { h, art, rich, face, solvedFace, sfx, toggleSound };
+  MG.play = { Game, modes, label, roundRect, sprite, drawSprite, sightSprite, numberPad, stepLine };
 })();

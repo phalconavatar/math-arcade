@@ -1,7 +1,8 @@
 # Math Arcade
 
 Arcade-style math practice for kindergarten to grade 5. Fourteen games share one problem engine, so any
-game can be played at any level.
+game can be played at any grade level. Time, money and fractions have their own levels, which work in most of those
+games, plus one hands-on game each: Set the Clock, Coin Shop and Pizza Parts.
 
 **Play it: https://phalconavatar.github.io/math-arcade/**
 
@@ -19,6 +20,7 @@ blocks outside scripts, fonts, images and requests, so a later change can't brea
 | File | What it does |
 | --- | --- |
 | `js/engine.js` | Turns a recipe into problems, wrong choices, comebacks for missed problems and difficulty nudges |
+| `js/topics.js` | Time, money and fraction problems, and which games can play them |
 | `js/levels.js` | Grade presets: each level is just a recipe |
 | `js/round.js` | One round: score, streaks, stars, round length |
 | `js/store.js` | Profiles, unlocked levels and the fact map |

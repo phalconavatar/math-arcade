@@ -98,8 +98,9 @@
               }
               c.fillStyle = '#ff9ec4'; c.beginPath(); c.ellipse(x, top + r * 0.66, r * 0.14, r * 0.1, 0, 0, 7); c.fill();
               c.fillStyle = '#fff8ea'; c.strokeStyle = '#6b4a2b'; c.lineWidth = 3;
-              MG.play.roundRect(c, x - r * 0.95, top + r * 0.85, r * 1.9, r * 0.82, r * 0.16); c.fill(); c.stroke();
-              MG.play.label(c, MG.engine.fmt(m.value), x, top + r * 1.26, r * 0.72, '#1d2b53', r * 1.7);
+              const text = g.show(m.value), tall = text.includes('/'); // a fraction needs a taller sign
+              MG.play.roundRect(c, x - r * 0.95, top + r * (tall ? 0.76 : 0.85), r * 1.9, r * (tall ? 1 : 0.82), r * 0.16); c.fill(); c.stroke();
+              MG.play.label(c, text, x, top + r * (tall ? 1.24 : 1.26), r * (tall ? 0.58 : 0.72), '#1d2b53', r * 1.7);
               c.restore();
             }
             c.fillStyle = '#835b38'; c.beginPath(); c.ellipse(x, y + r * 0.2, r * 1.25, r * 0.34, 0, 0, Math.PI); c.fill();

@@ -18,7 +18,7 @@
 
   MG.play.modes.push({
     id: 'picture', name: 'Picture Reveal', blurb: 'Build the answer with blocks', accent: '#17a589',
-    style: 'build', travel: 10,
+    style: 'build', travel: 10, numbersOnly: true,
     how: 'Drag or tap blocks to build the answer, then press Check. Each right answer uncovers a piece of the picture.',
     create(g) {
       const { round } = g;

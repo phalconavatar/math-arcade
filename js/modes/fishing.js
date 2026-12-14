@@ -115,7 +115,7 @@
             c.fillStyle = '#fff'; c.beginPath(); c.arc(s * 0.7, -s * 0.16, s * 0.14, 0, 7); c.fill();
             c.fillStyle = '#1d2b53'; c.beginPath(); c.arc(s * 0.73, -s * 0.16, s * 0.07, 0, 7); c.fill();
             c.restore();
-            MG.play.label(c, MG.engine.fmt(f.value), x - f.dir * s * 0.14, y, s * 0.8, '#fff', s * 1.25);
+            MG.play.label(c, g.show(f.value), x - f.dir * s * 0.14, y, s * 0.8, '#fff', s * 1.25);
             c.globalAlpha = 1;
           }
         },

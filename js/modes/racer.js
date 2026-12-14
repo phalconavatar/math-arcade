@@ -27,7 +27,7 @@
       function enter(n) {
         if (busy) return;
         busy = true;
-        if (n === problem.answer) {
+        if (MG.topics.isRight(problem, n)) {
           // Harder problems take longer, so each one pushes the car farther.
           boost = Math.min(9, boost + 3.4 + problem.par * 0.16);
           g.right(problem);

@@ -18,6 +18,7 @@
     timer: 'relaxed', // off | relaxed | fast
   };
   // Grade presets may also set: minAnswer, tables [2,5,10], mulA/mulB and divB/divQ ranges [lo,hi], choices.
+  // Time, money and fraction levels set topic and kind instead; see topics.js.
 
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const int = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -88,6 +89,7 @@
   }
 
   function generate(recipe, rng, bias) {
+    if (recipe.topic) return MG.topics.generate(recipe, rng); // time, money and fractions
     const r = recipe;
     const op = pick(rng, r.ops);
     const z = r.allowZero ? 0 : 1;
@@ -123,6 +125,7 @@
 
   /** Wrong answers close enough that guessing doesn't pay: off by a little, or the wrong operation. */
   function choices(p, count, rng) {
+    if (p.topic) return MG.topics.choices(p, count, rng);
     const n = p.answer;
     const near = [n + 1, n - 1];
     const tricky = [];
@@ -201,7 +204,7 @@
       this.hitRun = 0;
       this.missRun++;
       if (!this.comeback.some((m) => m.problem.text === p.text)) {
-        this.comeback.push({ due: this.turn + int(this.rng, 3, 5), problem: make(p.op, p.a, p.b, p.missing) });
+        this.comeback.push({ due: this.turn + int(this.rng, 3, 5), problem: p.topic ? Object.assign({}, p, { comeback: false }) : make(p.op, p.a, p.b, p.missing) });
       }
       if (this.missRun >= 3) {
         this.easyLeft = 5;

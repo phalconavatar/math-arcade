@@ -4,7 +4,7 @@
   const MG = window.MG;
   const { h, art, sfx, toggleSound } = MG.ui;
   const { store, levels, engine } = MG;
-  const A = MG.art;
+  const A = MG.art, { solvedFace } = MG.ui;
   const app = document.getElementById('app');
   const me = () => store.current();
 
@@ -79,7 +79,7 @@
   function home() {
     const p = me();
     if (!p) return players();
-    const grade = levels.grade(p.grade);
+    const grade = levels.grade(p.topic || p.grade);
     const soundBtn = h('button', { class: 'round-btn', onclick: () => { toggleSound(); paintSound(); } });
     const paintSound = () => {
       const on = store.data.settings.sound;
@@ -99,7 +99,8 @@
           h('button', { class: 'round-btn', 'aria-label': 'Prizes', title: 'Prizes', onclick: prizes }, art(A.ui('gift'))),
           soundBtn)),
       store.saveFailed && h('p', { class: 'note warn' }, "This browser isn't letting the game save, so progress will be lost when you close it."),
-      chips('Grade', levels.GRADES.map((g) => [g.id, g.id]), p.grade, (v) => { p.grade = v; store.save(); home(); }),
+      chips('Grade', levels.GRADES.map((g) => [g.id, g.id]), p.topic ? null : p.grade, (v) => { p.grade = v; p.topic = null; store.save(); home(); }),
+      chips('More to learn', levels.TOPICS.map((t) => [t.id, t.name]), p.topic, (v) => { p.topic = v; store.save(); home(); }),
       h('h1', null, grade.name),
       h('ol', { class: 'path' }, grade.levels.map((l, i) => {
         const unlocked = store.isUnlocked(p, l), got = p.levels[l.id];
@@ -211,25 +212,28 @@
       h('span', { class: 'mode-text' }, h('b', null, m.name), h('small', null, m.blurb)),
       m.id === first && h('span', { class: 'tag' }, 'Start here'));
     // Modes that suit this grade come first; every mode still works at every level.
-    const suits = (m) => !m.best || m.best.includes(level.grade || p.grade);
-    const group = (title, list) => [h('h2', null, title),
+    const suits = (m) => !m.best || m.best.includes(recipe.topic ? p.grade : level.grade || p.grade);
+    const modes = MG.play.modes.filter((m) => MG.topics.fits(recipe, m));
+    const group = (title, list) => list.length > 0 && [h('h2', null, title),
       h('div', { class: 'mode-grid' }, list.filter(suits).concat(list.filter((m) => !suits(m))).map(cardFor))];
     screen('modes',
       topBar(level.name, home),
-      group(big ? 'Calm: best for big numbers' : 'Calm', MG.play.modes.filter((m) => !m.fast)),
-      group(big ? 'Fast: slowed down for big numbers' : 'Fast', MG.play.modes.filter((m) => m.fast)));
+      group('Hands-on', modes.filter((m) => m.topic)),
+      group(big ? 'Calm: best for big numbers' : 'Calm', modes.filter((m) => !m.fast && !m.topic)),
+      group(big ? 'Fast: slowed down for big numbers' : 'Fast', modes.filter((m) => m.fast)));
   }
 
   function intro(level, mode, variantId) {
     const p = me();
-    const variant = mode.variants ? mode.variants.find((v) => v.id === variantId) || mode.variants[0] : null;
+    const { topic } = level.recipe, kinds = mode.variants && mode.variants.filter((v) => MG.topics.fits(level.recipe, mode, v.id));
+    const variant = kinds ? kinds.find((v) => v.id === variantId) || kinds[0] : null;
     const id = variant && variant.id;
     const best = p.bests[`${mode.id}|${level.id}`];
     screen('intro',
       topBar(mode.name, () => pickMode(level)),
       h('section', { class: 'panel center' },
-        variant && chips('Kind of game', mode.variants.map((v) => [v.id, v.name]), id, (v) => intro(level, mode, v)),
-        art(A.demo(mode.id, id), 'demo-wrap'),
+        variant && kinds.length > 1 && chips('Kind of game', kinds.map((v) => [v.id, v.name]), id, (v) => intro(level, mode, v)),
+        art(A.demo(mode.id, id, topic), 'demo-wrap'),
         // Kindergarten and grade 1 get the picture demo alone: no reading needed.
         !young(p.grade) && h('p', null, variant ? variant.how : mode.how),
         btn('Play', () => play(level, mode, id), { icon: 'play', cls: 'huge go' }),
@@ -273,7 +277,7 @@
           stat(String(r.bestStreak), 'best streak'),
           r.avgSeconds != null && stat(`${r.avgSeconds.toFixed(1)} s`, 'per answer'),
           r.newlyMastered > 0 && stat(`+${r.newlyMastered}`, r.newlyMastered === 1 ? 'fact mastered' : 'facts mastered')),
-        r.missed.length > 0 && h('div', { class: 'missed' }, h('small', null, 'Worth another look'), r.missed.slice(0, 6).map((t) => h('b', null, t))),
+        r.missed.length > 0 && h('div', { class: 'missed' }, h('small', null, 'Worth another look'), r.missedProblems.slice(0, 6).map((q) => h('b', null, solvedFace(q)))),
         h('div', { class: 'row' },
           opened ? btn('Next level', () => pickMode(next), { icon: 'play', cls: 'big go' }) : btn('Again', () => play(level, mode, variant), { icon: 'again', cls: 'big go' }),
           btn('Other games', () => pickMode(level), { cls: 'plain' }),

@@ -119,7 +119,7 @@
             if (isAnswer) { c.fillStyle = '#ffc531'; c.beginPath(); c.arc(x, y, cell * 0.58, 0, 7); c.fill(); }
             c.fillStyle = f.color;
             c.beginPath(); c.arc(x, y, cell * 0.45, 0, 7); c.fill();
-            label(c, MG.engine.fmt(f.value), x, y, cell * 0.5, '#fff', cell * 0.78);
+            label(c, g.show(f.value), x, y, cell * 0.5, '#fff', cell * 0.78);
             c.globalAlpha = 1;
           }
         },

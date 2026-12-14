@@ -4,11 +4,12 @@
   const MG = window.MG;
   const WAVE = 4;       // missiles per wave
   const BLAST = 0.35;   // seconds for an interceptor to arrive
+  const DIVE = 1.6;     // seconds for a missed missile to come down, long enough to read its answer
 
   MG.play.modes.push({
     id: 'missile', name: 'Missile Defense', blurb: 'Type answers, save the cities', accent: '#ff7a59', fast: true, dark: true,
     style: 'type', travel: 3, canvas: true,
-    how: 'Type the answer to a falling problem, then press Fire. Save your cities!',
+    how: 'Type the answer to a falling problem, then press Fire. A wrong answer lets the missile land!',
     create(g) {
       const { round } = g;
       const style = MG.art.look(g.profile, 'city');
@@ -37,12 +38,12 @@
       function spawn() {
         const p = round.next();
         if (!p) { toSpawn = 0; return; }
-        const taken = alive().map((m) => m.city);
+        const taken = missiles.filter((m) => m.state !== 'hit').map((m) => m.city);
         const open = cities.map((_, i) => i).filter((i) => cities[i].up);
         const city = MG.engine.pick(Math.random, open.filter((i) => !taken.includes(i)).concat(open.every((i) => taken.includes(i)) ? open : []));
         const base = { off: 45 + p.par * 3, relaxed: 13 + p.par * 2.2, fast: 8 + p.par * 1.5 }[g.recipe.timer];
         const fall = (base * (1 + 0.3 * (atOnce() - 1))) / (1 + 0.07 * (wave - 1));
-        missiles.push({ p, city, fall, t: 0, fromX: cityX(city) / g.W + (Math.random() - 0.5) * 0.16, state: 'falling' });
+        missiles.push({ p, city, fall, t: 0, pic: p.sight && MG.play.sightSprite(p, 200), fromX: cityX(city) / g.W + (Math.random() - 0.5) * 0.16, state: 'falling' });
         toSpawn--;
         wait = Math.max(1.6, p.par * 0.5);
       }
@@ -55,7 +56,7 @@
       function fire(n) {
         const targets = alive().sort((a, b) => at(b)[1] - at(a)[1]);
         if (!targets.length) return;
-        const m = targets.find((x) => x.p.answer === n);
+        const m = targets.find((x) => MG.topics.isRight(x.p, n));
         if (m) {
           m.state = 'hit';
           beams.push({ m, t: 0 });
@@ -67,15 +68,16 @@
         }
         settle();
       }
-      /** A miss shows the answer on the missile, then it fizzles out harmlessly. */
+      /** A miss shows the answer on the missile while it dives onto its city. */
       function giveUp(m) {
-        m.state = 'shown';
+        m.state = 'diving';
+        m.dive = Math.max(1, (m.fall - m.t) / DIVE); // how many times faster than before it falls
+        miss(m);
+      }
+      function miss(m) {
         g.wrong(m.p);
-        g.after(2, () => {
-          missiles = missiles.filter((x) => x !== m);
-          if (last === m.p) g.banner('');
-        });
         last = m.p;
+        g.after(2, () => { if (last === m.p) g.banner(''); });
       }
       /** Kids take missiles one at a time, so the clock for the others starts over after each answer. */
       function settle() { alive().forEach((m) => { m.p.shownAt = Math.max(m.p.shownAt, g.time); }); }
@@ -83,13 +85,10 @@
         missiles = missiles.filter((x) => x !== m);
         cities[m.city].up = false;
         cities[m.city].smoke = 1.5;
-        g.wrong(m.p);
-        last = m.p;
-        g.after(2, () => { if (last === m.p) g.banner(''); });
-        settle();
-        if (!cities.some((c) => c.up)) g.finish(2);
+        if (m.state === 'falling') { miss(m); settle(); } // a diving one was already counted as a miss
         // Anything still heading for that city picks another one.
-        alive().forEach((x) => { if (!cities[x.city].up) x.city = cities.findIndex((c) => c.up); });
+        if (!cities.some((c) => c.up)) g.finish(2);
+        else missiles.forEach((x) => { if (x.state !== 'hit' && !cities[x.city].up) x.city = cities.findIndex((c) => c.up); });
       }
       nextWave();
 
@@ -98,8 +97,8 @@
           wait -= dt;
           for (const c of cities) c.smoke = Math.max(0, c.smoke - dt);
           for (const m of missiles.slice()) {
-            if (m.state !== 'falling') continue;
-            m.t += dt;
+            if (m.state === 'hit') continue;
+            m.t += dt * (m.dive || 1);
             if (m.t >= m.fall) { land(m); if (g.ended) return; }
           }
           for (const b of beams) {
@@ -143,22 +142,24 @@
           const size = Math.max(19, Math.min(30, g.W / 22));
           for (const m of missiles) {
             const [x, y] = at(m);
-            const text = m.state === 'shown' ? m.p.full : m.p.text;
+            const diving = m.state === 'diving';
+            const text = m.pic ? (diving ? `= ${MG.topics.show(m.p, m.p.answer)}` : '') : diving ? m.p.full : m.p.text;
             c.font = `800 ${size}px sans-serif`;
-            const w = c.measureText(text).width + size * 1.5, hh = size * 1.6;
+            const ph = m.pic ? Math.min(g.H * 0.3, 96, (g.W * 0.36 * m.pic.h) / m.pic.w) : 0, pw = m.pic ? (ph * m.pic.w) / m.pic.h : 0;
+            const tw = text ? c.measureText(text).width + size * 1.5 : 16, w = tw + pw, hh = m.pic ? ph + 12 : size * (text.includes('/') ? 2.1 : 1.6);
             const lx = MG.engine.clamp(x, w / 2 + 4, g.W - w / 2 - 4);
-            if (m.state !== 'shown') {
-              const grad = c.createLinearGradient(x, y, x, y - 70);
-              grad.addColorStop(0, '#ffc531'); grad.addColorStop(1, 'rgba(255,197,49,0)');
-              c.strokeStyle = grad; c.lineWidth = 7; c.lineCap = 'round';
-              c.beginPath(); c.moveTo(x, y); c.lineTo(m.fromX * g.W * 0.15 + x * 0.85, y - 70); c.stroke();
-            }
-            c.fillStyle = m.state === 'shown' ? '#ffc531' : '#fff';
-            MG.play.roundRect(c, lx - w / 2, y - hh / 2, w, hh, hh / 2); c.fill();
-            MG.play.label(c, text, lx, y, size, '#14204a', w - size * 0.8);
+            const grad = c.createLinearGradient(x, y, x, y - 70);
+            grad.addColorStop(0, '#ffc531'); grad.addColorStop(1, 'rgba(255,197,49,0)');
+            c.strokeStyle = grad; c.lineWidth = 7; c.lineCap = 'round';
+            c.beginPath(); c.moveTo(x, y); c.lineTo(m.fromX * g.W * 0.15 + x * 0.85, y - 70); c.stroke();
+            c.fillStyle = diving ? '#ffc531' : '#fff';
+            MG.play.roundRect(c, lx - w / 2, y - hh / 2, w, hh, Math.min(hh / 2, 26)); c.fill();
+            if (m.pic && m.pic.img.complete) c.drawImage(m.pic.img, lx - w / 2 + 8, y - ph / 2, pw, ph);
+            if (text) MG.play.label(c, text, lx + pw / 2, y, size, '#14204a', tw - size * 0.8);
           }
         },
         key: pad.key,
+        state: alive, // for tests
       };
     },
   });

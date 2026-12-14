@@ -14,7 +14,9 @@
     ],
     create(g) {
       const { round, variant } = g;
-      const { shuffle, int, fmt } = MG.engine;
+      const { shuffle, int } = MG.engine, { worth } = MG.topics;
+      let unit; // what this hand's answers are: plain numbers, cents, clock times or fractions
+      const fmt = (n) => MG.topics.show({ unit }, n);
       let busy = true, mine = 0, robos = 0, hand = [], picked = new Set(), lead = null, goal = 0;
       const top = h('div', { class: 'robo-side' });
       const row = h('div', { class: 'hand' });
@@ -23,34 +25,35 @@
       const back = MG.art.look(g.profile, 'card');
       g.stage.append(h('div', { class: 'table', style: `--back:${back}` }, h('div', { class: 'tally' }, you, robo), top, row, variant === 'target' && go));
 
-      const plain = (n) => ({ plain: true, text: fmt(n), answer: n, full: fmt(n), key: null, par: 5, shownAt: g.time });
+      const plain = (n) => ({ plain: true, unit, text: fmt(n), answer: n, full: fmt(n), key: null, par: 5, shownAt: g.time });
       /** A problem that passes the test, or a plain number card when the level is too small to have one. */
       const draw = (wanted, fallback) => round.extra(wanted) || plain(fallback());
       function unused(taken) { let n = 1; while (taken.includes(n)) n++; return n; }
       function tally() { you.textContent = `You ${mine}`; robo.textContent = `Robo ${robos}`; }
 
       function face(p, cls, onclick) {
-        return h(onclick ? 'button' : 'div', { class: 'pcard ' + cls, 'aria-pressed': onclick && variant === 'target' ? 'false' : null, onclick }, h('span', null, p.text));
+        return h(onclick ? 'button' : 'div', { class: 'pcard ' + cls, 'aria-pressed': onclick && variant === 'target' ? 'false' : null, onclick }, h('span', null, MG.ui.face(p, 130)));
       }
-      const showAnswer = (c) => { if (!c.p.plain && !c.el.querySelector('em')) c.el.append(h('em', null, fmt(c.p.answer))); };
+      const showAnswer = (c) => { if (!c.p.plain && !c.p.card && !c.el.querySelector('em')) c.el.append(h('em', null, MG.ui.rich(fmt(c.p.answer)))); };
 
       function deal() {
         const first = round.next();
         if (!first) return end();
         picked.clear();
+        unit = first.unit;
         const distinct = (count, start) => {
           const list = start.slice();
-          while (list.length < count) { const t = list.map((p) => p.answer); list.push(draw((q) => !t.includes(q.answer), () => unused(t))); }
+          while (list.length < count) { const t = list.map((p) => p.answer), w = list.map((p) => worth(p)); list.push(draw((q) => !w.includes(worth(q)), () => unused(t))); }
           return list;
         };
         let cards, robosCard = null;
         if (variant === 'higher') {
-          const four = distinct(4, [first]).sort((a, b) => a.answer - b.answer);
+          const four = distinct(4, [first]).sort((a, b) => worth(a) - worth(b));
           robosCard = four.splice(int(Math.random, 1, 2), 1)[0]; // always at least one card that wins and one that doesn't
           cards = four;
           g.banner('Play a higher card', 'say');
         } else if (variant === 'pairs') {
-          const twin = draw((q) => q.answer === first.answer && q.text !== first.text, () => first.answer);
+          const twin = draw((q) => q.answer === first.answer && q.text !== first.text && !q.sight, () => first.answer);
           robosCard = first;
           cards = [twin].concat(distinct(4, [first]).slice(1));
           g.banner('Find the card that matches', 'say');
@@ -80,7 +83,7 @@
           MG.ui.sfx('tap');
           return;
         }
-        const good = (x) => (variant === 'higher' ? x.p.answer > lead.p.answer : x.p.answer === lead.p.answer);
+        const good = (x) => (variant === 'higher' ? worth(x.p) > worth(lead.p) : x.p.answer === lead.p.answer);
         finishTurn(good(c), [c], hand.filter(good), variant === 'pairs' || c.p.plain ? lead.p : c.p);
       }
       function playTarget() {
@@ -124,6 +127,7 @@
           if (e.key === 'Enter' && variant === 'target' && document.activeElement !== go && picked.size) { playTarget(); return true; }
           return false;
         },
+        state: () => ({ cards: hand, lead, goal }), // for tests
       };
     },
   });

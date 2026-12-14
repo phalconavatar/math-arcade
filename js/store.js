@@ -29,6 +29,7 @@
   function newProfile(name, avatar, grade) {
     return {
       id: newId(), name, avatar, grade,
+      topic: null, // 'time', 'money' or 'fractions' when the home screen shows one of those instead of the grade
       unlockAll: false,
       levels: {},  // levelId -> { stars, passed }
       customs: [], // { id, name, recipe, pinned }

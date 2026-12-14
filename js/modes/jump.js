@@ -23,6 +23,7 @@
 
       const baseY = () => g.H * 0.84, rowY = () => g.H * 0.4;
       const tall = () => Math.max(20, Math.min(34, g.H * 0.06));
+      const deck = () => tall() * (g.recipe.topic === 'fractions' ? 2 : 1.5); // platforms are thicker when they hold fractions
       const who = () => Math.max(48, Math.min(84, g.H * 0.14, g.W * 0.16));
       const padX = (p) => p.x + (p.still ? 0 : Math.sin(g.time * slide + p.phase) * p.room);
 
@@ -104,10 +105,10 @@
             if (p.broken > 0.8) return;
             const x = padX(p), y = rowY() - p.dy * g.H + drop + (p.broken ? p.broken * p.broken * 500 : 0);
             c.globalAlpha = p.broken ? 1 - p.broken / 0.8 : busy && !p.glow && !p.still && !(scroll && scroll.pad === p) ? 0.45 : 1;
-            if (p.glow || k === focus) { c.fillStyle = p.glow ? '#ffc531' : 'rgba(29,43,83,.55)'; MG.play.roundRect(c, (x - p.w / 2) * w - 6, y - 6, p.w * w + 12, tall() * 1.5 + 18, 14); c.fill(); }
-            c.fillStyle = '#b8862f'; MG.play.roundRect(c, (x - p.w / 2) * w, y + 5, p.w * w, tall() * 1.5, 12); c.fill();
-            c.fillStyle = '#fff3c4'; MG.play.roundRect(c, (x - p.w / 2) * w, y, p.w * w, tall() * 1.5, 12); c.fill();
-            MG.play.label(c, MG.engine.fmt(p.value), x * w, y + tall() * 0.75, tall() * 1.15, '#1d2b53', p.w * w * 0.9);
+            if (p.glow || k === focus) { c.fillStyle = p.glow ? '#ffc531' : 'rgba(29,43,83,.55)'; MG.play.roundRect(c, (x - p.w / 2) * w - 6, y - 6, p.w * w + 12, deck() + 18, 14); c.fill(); }
+            c.fillStyle = '#b8862f'; MG.play.roundRect(c, (x - p.w / 2) * w, y + 5, p.w * w, deck(), 12); c.fill();
+            c.fillStyle = '#fff3c4'; MG.play.roundRect(c, (x - p.w / 2) * w, y, p.w * w, deck(), 12); c.fill();
+            MG.play.label(c, g.show(p.value), x * w, y + deck() / 2, tall() * 1.15, '#1d2b53', p.w * w * 0.9);
             c.globalAlpha = 1;
           });
 
@@ -126,7 +127,7 @@
         },
         pointer(type, x, y) {
           if (type !== 'down') return;
-          const p = pads.find((q) => Math.abs(x / g.W - padX(q)) < q.w / 2 + 0.02 && Math.abs(y - (rowY() - q.dy * g.H + tall() * 0.75)) < tall() * 1.7);
+          const p = pads.find((q) => Math.abs(x / g.W - padX(q)) < q.w / 2 + 0.02 && Math.abs(y - (rowY() - q.dy * g.H + deck() / 2)) < tall() * 1.7);
           if (p) jump(p);
         },
         key(e) {

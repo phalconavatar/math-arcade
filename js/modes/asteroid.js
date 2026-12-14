@@ -126,7 +126,7 @@
           for (const r of rocks) {
             if (busy && !r.glow && !r.leaving) r.fade = 0.4;
             drawRock(c, r, '#b9c4e0');
-            MG.play.label(c, MG.engine.fmt(r.value), r.x, r.y, r.r * 0.95, '#14204a', r.r * 1.55);
+            MG.play.label(c, g.show(r.value), r.x, r.y, r.r * 0.95, '#14204a', r.r * 1.55);
           }
           c.globalAlpha = 1;
           c.fillStyle = '#ffe08a';

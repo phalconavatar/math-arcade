@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
-  const { h, art } = MG.ui;
+  const { h, art, face } = MG.ui;
   const HEARTS = 5;
 
   MG.play.modes.push({
@@ -47,7 +47,7 @@
         paint();
       }
       /** How hard a problem is next to another from the same level. */
-      const weight = (p) => p.par * 1000 + (p.op === 'mul' || p.op === 'div' ? Math.max(p.a, p.b) + Math.min(p.a, p.b) * 12 : Math.max(p.a, p.c) + Math.min(p.b, p.c));
+      const weight = (p) => p.topic ? p.hard : p.par * 1000 + (p.op === 'mul' || p.op === 'div' ? Math.max(p.a, p.b) + Math.min(p.a, p.b) * 12 : Math.max(p.a, p.c) + Math.min(p.b, p.c));
 
       function turn() {
         pad.clear();
@@ -60,7 +60,7 @@
         g.banner('Pick your attack', 'say');
         picking(true);
         moves.replaceChildren(...offers.map((o, i) => h('button', { class: 'move', onclick: () => choose(i) },
-          h('b', null, o.p.text), h('span', { 'aria-hidden': 'true', html: MG.art.bolt().repeat(o.power) }), h('small', null, `Hits for ${o.power}`))));
+          h('b', null, face(o.p, 200)), h('span', { 'aria-hidden': 'true', html: MG.art.bolt().repeat(o.power) }), h('small', null, `Hits for ${o.power}`))));
         busy = false;
       }
       function choose(i) {
@@ -85,10 +85,10 @@
         busy = true;
         step.textContent = '';
         const { p, power } = chosen;
-        if (n === p.answer) {
+        if (MG.topics.isRight(p, n)) {
           hp -= power;
           g.right(p);
-          g.banner(p.full);
+          g.solved(p);
           act(hero, 'lunge'); act(boss, 'ouch');
           say(`−${power}`);
           g.sparkleAt(boss.firstChild);

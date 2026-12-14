@@ -109,7 +109,7 @@
       return {
         stars, passed, accuracy, score: this.score, right: this.right, wrong: this.wrong, bestStreak: this.bestStreak,
         avgSeconds: this.times.length ? this.times.reduce((a, b) => a + b, 0) / this.times.length : null,
-        newlyMastered: this.newlyMastered, missed: [...this.missed.keys()],
+        newlyMastered: this.newlyMastered, missed: [...this.missed.keys()], missedProblems: [...this.missed.values()],
       };
     }
   }

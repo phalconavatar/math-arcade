@@ -69,7 +69,7 @@
             c.beginPath(); c.ellipse(x, y, r, r * 1.15, 0, 0, 7); c.fill();
             c.fillStyle = 'rgba(255,255,255,.45)';
             c.beginPath(); c.ellipse(x - r * 0.42, y - r * 0.6, r * 0.14, r * 0.22, 0.5, 0, 7); c.fill();
-            MG.play.label(c, MG.engine.fmt(b.value), x, y, r * 0.95, '#fff', r * 1.6);
+            MG.play.label(c, g.show(b.value), x, y, r * 0.95, '#fff', r * 1.6);
             c.globalAlpha = 1;
           });
         },
